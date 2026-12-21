@@ -12,7 +12,8 @@ A Forge app for Jira that rebuilds a project's history from its issue changelogs
 | 4 | Replay engine and sample history | Done |
 | 5 | Sprint metrics, blockers, cycle times | Done |
 | 6 | Timeline UI: scrubber, board, burndown, day feed | Done |
-| 7 to 10 | What-if, Rovo agent, hardening, docs | Planned |
+| 7 | What-if replays through the blocker chain | Done |
+| 8 to 10 | Rovo agent, hardening, docs | Planned |
 
 The full plan is in [docs/PLAN.md](docs/PLAN.md).
 
@@ -25,6 +26,7 @@ The full plan is in [docs/PLAN.md](docs/PLAN.md).
 - **Forge SQL** (`src/db/schema.ts`): `tm_event` is the append-only source of truth; `tm_issue`, `tm_sprint`, `tm_snapshot`, `tm_job` and `tm_scenario` are derived. Inserts ignore duplicates, so retries and re-queued batches are safe.
 - **Replay engine** (`src/engine`, plain TypeScript): works back from each issue's current state to its state at creation, then replays forward to any moment. The page loads the timeline once and replays in the browser, so scrubbing is instant.
 - **Page**: a date readout, a scrubber with one bar per day sized by how much changed, sprint bands, a board for the sprint at that date, the sprint's burndown with a playhead, open blockers, and the day's changes. Arrow keys move a day at a time; Play steps through the days.
+- **What-if** (`src/engine/whatif.ts`): pick an issue and the day it could have finished. Its later workflow moves collapse onto that day; each issue it blocked that started right after it finished moves earlier by the same gap, down the chain; carry-over into the next sprint is dropped where an issue now finishes in time. The page shows which issues move, the sprint totals before and after, and lets you scrub the what-if history with the real burndown as a dashed line.
 - Rate limits (HTTP 429) re-queue the same work with Jira's `Retry-After` delay. Work that nears the time budget re-queues itself with a cursor.
 
 ## Set up and deploy

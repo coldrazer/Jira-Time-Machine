@@ -117,6 +117,25 @@ button:disabled { opacity: 0.55; cursor: default; }
 .mini dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .plain, .feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .feed { max-height: 260px; overflow: auto; }
+/* What-if. */
+.whatif .form { display: grid; gap: 8px; }
+.whatif label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+.whatif select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 3px; padding: 4px 6px; max-width: 100%; }
+.small { font-size: 12px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+button.time { background: var(--time); color: var(--brand-text); border: 0; border-radius: 3px; padding: 6px 12px; font-weight: 600; cursor: pointer; }
+.result { margin-top: 12px; display: grid; gap: 10px; }
+.toggle { display: inline-flex; background: var(--track); border-radius: 4px; padding: 2px; justify-self: start; }
+.toggle button { border: 0; background: transparent; padding: 4px 10px; border-radius: 3px; cursor: pointer; color: var(--muted); }
+.toggle button.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+.diff { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.diff th { text-align: left; color: var(--muted); font-weight: 500; padding: 2px 0; }
+.diff td { padding: 2px 0; border-top: 1px solid var(--border); }
+.scenario-badge { margin: 4px 0 0; display: inline-block; padding: 2px 8px; border-radius: 3px; background: var(--time-soft); color: var(--text); font-weight: 600; }
+.in-scenario .strip { border-color: var(--time); }
+.issue.moved { border-color: var(--time); background: var(--time-soft); }
+.burndown .ghost { fill: none; stroke: var(--time); stroke-width: 1.5; stroke-dasharray: 3 3; }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }

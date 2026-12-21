@@ -1,18 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
-import { changesOn, endOfDay, openBlocks, sprintAt, sprintReport } from '../../../src/engine';
+import { changesOn, endOfDay, openBlocks, sprintAt, sprintReport, WhatIfResult } from '../../../src/engine';
 import type { TimelinePayload } from './api';
 import Board from './Board';
 import Burndown from './Burndown';
 import { describeChange, longDay } from './describe';
 import TimeStrip from './TimeStrip';
+import WhatIfPanel from './WhatIfPanel';
 import { OFFSET, projectDays, useReplay } from './useReplay';
 
 type Scope = 'sprint' | 'all';
 
 export default function TimeMachine({ data }: { data: TimelinePayload }) {
-  const { timeline, sprints } = data;
-  const now = useMemo(() => Date.now(), [timeline]);
-  const days = useMemo(() => projectDays(timeline, now), [timeline, now]);
+  const { timeline: real, sprints } = data;
+  const now = useMemo(() => Date.now(), [real]);
+  const [scenario, setScenario] = useState<WhatIfResult | null>(null);
+  const [scenarioLabel, setScenarioLabel] = useState<string | null>(null);
+  const [showScenario, setShowScenario] = useState(false);
+  const timeline = scenario && showScenario ? scenario.timeline : real;
+  const days = useMemo(() => projectDays(real, now), [real, now]);
   const { stateForDay } = useReplay(timeline, days);
   const [index, setIndex] = useState(() => Math.max(0, days.length - 1));
   const [playing, setPlaying] = useState(false);
@@ -40,6 +45,8 @@ export default function TimeMachine({ data }: { data: TimelinePayload }) {
   const state = useMemo(() => stateForDay(index), [stateForDay, index]);
   const sprint = useMemo(() => sprintAt(sprints, at), [sprints, at]);
   const report = useMemo(() => (sprint ? sprintReport(timeline, sprint, now) : null), [timeline, sprint, now]);
+  const ghost = useMemo(() => (sprint && scenario && showScenario ? sprintReport(real, sprint, now) : null), [real, sprint, scenario, showScenario, now]);
+  const movedKeys = useMemo(() => new Set(scenario && showScenario ? scenario.moved.map((m) => m.key) : []), [scenario, showScenario]);
   const todays = useMemo(() => changesOn(timeline, day, OFFSET), [timeline, day]);
   const changedToday = useMemo(() => new Set(todays.map((c) => c.key)), [todays]);
   const blocked = useMemo(() => new Map(openBlocks(timeline, state).map((b) => [b.key, b.blockedBy])), [timeline, state]);
@@ -58,10 +65,11 @@ export default function TimeMachine({ data }: { data: TimelinePayload }) {
   if (!days.length) return <section className="card empty"><p>This project has no issues to replay yet.</p></section>;
 
   return (
-    <div className="machine">
+    <div className={`machine ${scenario && showScenario ? 'in-scenario' : ''}`}>
       <section className="readout" aria-live="polite">
         <div>
           <p className="date">{longDay(day)}</p>
+          {scenario && showScenario && <p className="scenario-badge">What-if: {scenarioLabel}</p>}
           <p className="muted">
             {sprint ? `${sprint.name}, day ${sprintDay}` : 'Before the first sprint'} · {Object.keys(state.issues).length} issues ·{' '}
             {todays.length} {todays.length === 1 ? 'change' : 'changes'} this day
@@ -88,14 +96,14 @@ export default function TimeMachine({ data }: { data: TimelinePayload }) {
               All issues
             </button>
           </div>
-          <Board timeline={timeline} state={state} keys={keys} changedToday={changedToday} blocked={blocked} />
+          <Board timeline={timeline} state={state} keys={keys} changedToday={changedToday} blocked={blocked} moved={movedKeys} />
         </div>
 
         <aside className="rail">
           {report && (
             <section className="panel">
               <h2>{report.name} burndown</h2>
-              <Burndown report={report} at={at} />
+              <Burndown report={report} at={at} ghost={ghost} />
               <dl className="mini">
                 <div><dt>Committed</dt><dd>{report.committed}</dd></div>
                 <div><dt>Added later</dt><dd>{report.added}</dd></div>
@@ -104,6 +112,17 @@ export default function TimeMachine({ data }: { data: TimelinePayload }) {
               </dl>
             </section>
           )}
+
+          <WhatIfPanel
+            timeline={real}
+            sprints={sprints}
+            days={days}
+            now={now}
+            result={scenario}
+            showing={showScenario}
+            onResult={(r, label) => { setScenario(r); setScenarioLabel(label); if (!r) setShowScenario(false); }}
+            onShow={setShowScenario}
+          />
 
           <section className="panel">
             <h2>Blocked on this day</h2>

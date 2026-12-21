@@ -7,11 +7,12 @@ interface Props {
   keys: string[];
   changedToday: Set<string>;
   blocked: Map<string, string[]>;
+  moved?: Set<string>;
 }
 
 const RANK: Record<string, number> = { new: 0, indeterminate: 1, done: 2 };
 
-export default function Board({ timeline, state, keys, changedToday, blocked }: Props) {
+export default function Board({ timeline, state, keys, changedToday, blocked, moved }: Props) {
   // Columns are the statuses the project has used, in workflow order: to do, in progress, done.
   // Within a category, a status first used earlier comes first (In Progress before In Review).
   const firstSeen = new Map<string, number>();
@@ -42,7 +43,7 @@ export default function Board({ timeline, state, keys, changedToday, blocked }: 
               const meta = timeline.issues[k];
               const waits = blocked.get(k);
               return (
-                <article key={k} className={`issue ${changedToday.has(k) ? 'changed' : ''} ${waits ? 'blocked' : ''}`}>
+                <article key={k} className={`issue ${changedToday.has(k) ? 'changed' : ''} ${waits ? 'blocked' : ''} ${moved?.has(k) ? 'moved' : ''}`}>
                   <div className="issue-top">
                     <span className="key">{k}</span>
                     {s.points !== null && <span className="pts">{s.points}</span>}
