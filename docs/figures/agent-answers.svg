@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="428" viewBox="0 0 960 428" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect width="960" height="428" fill="#F7F8F9"/>
+  <text x="24" y="34" font-size="17" font-weight="600" fill="#172B4D">The Time Machine agent answers from replayed history, not guesses</text>
+  <text x="24" y="56" font-size="13" fill="#5E6C84">Questions and the facts its three Rovo actions return for the sample project. Rovo words the final reply.</text>
+  <g>
+      <rect x="24" y="72" width="912" height="138" rx="10" fill="#FFFFFF" stroke="#DFE1E6"/>
+      <text x="44" y="100" font-size="15" font-weight="600" fill="#172B4D">When did Sprint 2 go off track, and why?</text>
+      <rect x="784" y="85" width="132" height="22" rx="11" fill="#DFD8FD"/>
+      <text x="850" y="101" font-size="12" fill="#6E5DC6" text-anchor="middle" font-weight="600">explain-sprint</text>
+      <text x="44" y="128" font-size="14" fill="#5E6C84">It went off track on Nov 21.</text><text x="44" y="150" font-size="14" fill="#5E6C84">14 points were added to the sprint.</text><text x="44" y="172" font-size="14" fill="#5E6C84">TMDEMO-15, TMDEMO-16 and TMDEMO-17 were waiting on TMDEMO-12.</text><text x="44" y="194" font-size="14" fill="#5E6C84">It committed 36 points, added 14 mid-sprint, finished 35 and carried 17 over.</text>
+    </g><g>
+      <rect x="24" y="224" width="912" height="72" rx="10" fill="#FFFFFF" stroke="#DFE1E6"/>
+      <text x="44" y="252" font-size="15" font-weight="600" fill="#172B4D">What was blocked on Nov 20?</text>
+      <rect x="792" y="237" width="124" height="22" rx="11" fill="#DFD8FD"/>
+      <text x="854" y="253" font-size="12" fill="#6E5DC6" text-anchor="middle" font-weight="600">state-on-date</text>
+      <text x="44" y="280" font-size="14" fill="#5E6C84">3 issues were waiting on TMDEMO-12: TMDEMO-15, TMDEMO-16, TMDEMO-17.</text>
+    </g><g>
+      <rect x="24" y="310" width="912" height="94" rx="10" fill="#FFFFFF" stroke="#DFE1E6"/>
+      <text x="44" y="338" font-size="15" font-weight="600" fill="#172B4D">What if TMDEMO-12 had been done on Nov 19?</text>
+      <rect x="808" y="323" width="108" height="22" rx="11" fill="#DFD8FD"/>
+      <text x="862" y="339" font-size="12" fill="#6E5DC6" text-anchor="middle" font-weight="600">run-what-if</text>
+      <text x="44" y="366" font-size="14" fill="#5E6C84">TMDEMO-15 would finish Nov 21 instead of Nov 26; TMDEMO-16 would finish Nov 25 instead of Nov 30.</text><text x="44" y="388" font-size="14" fill="#5E6C84">Sprint 2 would complete 38 points instead of 35, and TMDEMO-16 would no longer carry over.</text>
+    </g>
+</svg>

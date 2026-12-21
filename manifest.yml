@@ -21,6 +21,89 @@ modules:
     - key: ingest-changelogs-fn
       handler: index.ingestChangelogs
       timeoutSeconds: 900
+    - key: agent-state-on-date
+      handler: index.stateOnDate
+    - key: agent-explain-sprint
+      handler: index.explainSprint
+    - key: agent-run-what-if
+      handler: index.runWhatIf
+
+  rovo:agent:
+    - key: time-machine-agent
+      name: Time Machine
+      description: Answers questions about a Jira project's history and runs what-if replays.
+      prompt: |
+        You are Time Machine, an assistant that explains how a Jira project's sprints unfolded.
+        Use the actions to read the project's replayed history; never guess numbers or dates.
+        Answer with dates (for example 2026-11-20), issue keys and story points.
+        When a result has sampleData true, say that the project holds generated sample history.
+        For "when did the sprint go off track", call explain-sprint and give offTrackOn and the reasons.
+        For "what if ISSUE had finished on DATE", call run-what-if and say which issues move and how sprint totals change.
+        If an action returns an error, tell the user what it says.
+        The project key is the prefix of an issue key (KAN for KAN-12). If you don't know the project, ask for it.
+      conversationStarters:
+        - When did the current sprint go off track, and why?
+        - What did the board look like on the first day of the last sprint?
+        - What if the main blocker had been done three days earlier?
+      actions:
+        - state-on-date
+        - explain-sprint
+        - run-what-if
+
+  action:
+    - key: state-on-date
+      name: Project on a date
+      function: agent-state-on-date
+      actionVerb: GET
+      description: Returns the replayed state of a Jira project at the end of one day, with issues per status, the sprint running, issues waiting on a blocker, and that day's changes.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example KAN.
+        date:
+          title: Date
+          type: string
+          required: false
+          description: The day, as YYYY-MM-DD. Defaults to today.
+    - key: explain-sprint
+      name: Explain a sprint
+      function: agent-explain-sprint
+      actionVerb: GET
+      description: Returns a sprint's committed, added, completed and carried-over story points, the day it went off track and why.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example KAN.
+        sprintName:
+          title: Sprint name
+          type: string
+          required: false
+          description: The sprint's name, for example Sprint 2. Defaults to the sprint running now.
+    - key: run-what-if
+      name: Run a what-if
+      function: agent-run-what-if
+      actionVerb: GET
+      description: Replays the project as if one issue had finished on a different day, and returns which issues move and how each sprint's totals change. Changes nothing in Jira.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example KAN.
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The issue that would finish at a different time, for example KAN-12.
+        date:
+          title: New finish date
+          type: string
+          required: true
+          description: The day it would have finished, as YYYY-MM-DD.
 
   consumer:
     - key: ingest-issues-consumer

@@ -22,6 +22,7 @@ Built for [Atlassian Codegeist 2026](https://codegeist2026.devpost.com/), in the
 | **Sprint health** | Burndown with an ideal line and a scope line, plus committed, added mid-sprint, completed and carried-over points. |
 | **Blockers and changes** | Which issues were waiting on an open blocker, and every change that day in plain words ("moved to In Review by Chloe Park"). |
 | **What-if** | Pick an issue and the day it could have finished. Issues that were waiting on it move earlier by the same gap, carry-over disappears where work now finishes in time, and the page compares every sprint before and after. |
+| **Rovo agent** | Ask "when did Sprint 2 go off track?" or "what if KAN-12 had been done on Nov 19?" in Rovo. Three read-only actions answer from the replayed history and check that you can browse the project. |
 | **Sample history** | Jira's API can't backdate changelog entries, so the app can generate four sprints of a made-up team's history for a demo. It is labelled "Sample data" and stored only in the app. |
 
 ## The what-if, in figures
@@ -38,6 +39,12 @@ In the sample project, one API token issue blocked three others for a week. Clos
 
 Sprint 3 drops by the same 3 points: in the what-if, that work is no longer carried over into it.
 
+## Ask the Rovo agent
+
+The **Time Machine** agent has three read-only actions: `state-on-date`, `explain-sprint` and `run-what-if`. Each one loads the stored history, checks that the person asking can browse the project in Jira, and returns facts that Rovo turns into a reply. Below are the facts they return for the sample project.
+
+<p align="center"><img src="docs/figures/agent-answers.svg" alt="Three questions and the facts the agent's actions return" width="100%"></p>
+
 ## How it works
 
 ```mermaid
@@ -50,6 +57,7 @@ flowchart LR
     SQL[(Forge SQL<br/>event log)]
   end
   Page[Project page<br/>Custom UI + replay engine]
+  Rovo[Rovo agent<br/>3 actions]
 
   Page -- Build history --> Resolver
   Resolver -- queue job --> Issues
@@ -60,6 +68,7 @@ flowchart LR
   Logs --> SQL
   Resolver -- timeline --> Page
   SQL --> Resolver
+  Rovo -- asks --> SQL
 ```
 
 - **Ingest runs in the background.** The resolver only starts a job and reports progress, so it stays inside Forge's 25-second limit. Two async consumers with 900-second budgets page every issue and every changelog, checkpoint as they go, and re-queue themselves on a rate limit or a long project.
@@ -94,7 +103,7 @@ After code changes: `npm run build:ui && forge deploy`. Use `forge tunnel` for l
 ## Develop
 
 ```bash
-npm test             # 34 unit tests: ingest helpers, replay engine, metrics, what-if
+npm test             # 40 unit tests: ingest, replay engine, metrics, what-if, agent answers
 npm run typecheck
 npm run figures      # redraw the README banner and charts from the sample history
 ```
@@ -103,6 +112,7 @@ npm run figures      # redraw the README banner and charts from the sample histo
 src/
   engine/        replay engine, metrics, what-if, sample history (no Forge imports)
   ingest/        background consumers and changelog normalising
+  agent.ts       Rovo action handlers
   db/            Forge SQL schema and helpers
   resolvers.ts   functions the page calls
 static/app/      the project page (React, Vite)
@@ -119,7 +129,7 @@ docs/            build plan and figures
 | 4 to 5 | Replay engine, sample history, sprint metrics | Done |
 | 6 | Timeline page | Done |
 | 7 | What-if replays | Done |
-| 8 | Rovo agent | In progress |
+| 8 | Rovo agent with three actions | Done |
 | 9 to 10 | Hardening, demo and submission | Planned |
 
 The full plan is in [docs/PLAN.md](docs/PLAN.md).

@@ -5,7 +5,7 @@
 import { Resvg } from '@resvg/resvg-js';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildTimeline, changesOn, compareSprints, dayKey, finishedAt, sprintReport, whatIf } from '../src/engine';
+import { buildTimeline, changesOn, compareSprints, dayKey, finishedAt, projectOnDay, sprintReport, sprintStory, whatIf, whatIfSummary } from '../src/engine';
 import { buildSample } from '../src/engine/sample';
 
 const OUT = join(__dirname, '..', 'docs', 'figures');
@@ -196,7 +196,52 @@ function sprints() {
 </svg>`;
 }
 
+/* ---------- Figure 4: what the Rovo agent's actions return for the sample project. ---------- */
+function agent() {
+  const W = 960;
+  const story = sprintStory(t, sample.sprints[1], now);
+  const w = whatIfSummary(t, sample.sprints, 'TMDEMO-12', '2026-11-19', now);
+  const day = projectOnDay(t, sample.sprints, '2026-11-20');
+  const s2 = w.sprints.find((x) => x.sprint === 'Sprint 2')!;
+  const md = (d: string) => new Date(`${d}T20:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const qa: Array<[string, string, string[]]> = [
+    ['When did Sprint 2 go off track, and why?', 'explain-sprint', [
+      `It went off track on ${md(story.offTrackOn!)}. ${story.reasons.map((r) => r[0].toUpperCase() + r.slice(1)).join('. ')}.`.split('. ').slice(0, 1)[0] + '.',
+      ...story.reasons.map((r) => `${r[0].toUpperCase()}${r.slice(1)}.`),
+      `It committed ${story.committed} points, added ${story.addedMidSprint} mid-sprint, finished ${story.completed} and carried ${story.carriedOver} over.`,
+    ]],
+    ['What was blocked on Nov 20?', 'state-on-date', [
+      `${day.blocked.length} issues were waiting on ${day.blocked[0].waitsOn.join(', ')}: ${day.blocked.map((b) => b.issue).join(', ')}.`,
+    ]],
+    ['What if TMDEMO-12 had been done on Nov 19?', 'run-what-if', [
+      `${w.moved.filter((m) => m.issue !== w.issue).map((m) => `${m.issue} would finish ${md(m.after!)} instead of ${md(m.before!)}`).join('; ')}.`,
+      `Sprint 2 would complete ${s2.completedAfter} points instead of ${s2.completedBefore}, and ${w.noLongerCarried.join(', ')} would no longer carry over.`,
+    ]],
+  ];
+  let y = 72;
+  const blocks = qa.map(([q, action, lines]) => {
+    const h = 50 + lines.length * 22;
+    const out = `<g>
+      <rect x="24" y="${y}" width="${W - 48}" height="${h}" rx="10" fill="#FFFFFF" stroke="${C.grid}"/>
+      <text x="44" y="${y + 28}" font-size="15" font-weight="600" fill="${C.ink}">${esc(q)}</text>
+      <rect x="${W - 64 - action.length * 8}" y="${y + 13}" width="${action.length * 8 + 20}" height="22" rx="11" fill="${C.purpleSoft}"/>
+      <text x="${W - 54 - action.length * 4}" y="${y + 29}" font-size="12" fill="${C.purple}" text-anchor="middle" font-weight="600">${action}</text>
+      ${lines.map((l, i) => `<text x="44" y="${y + 56 + i * 22}" font-size="14" fill="${C.muted}">${esc(l)}</text>`).join('')}
+    </g>`;
+    y += h + 14;
+    return out;
+  });
+  const H = y + 10;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}">
+  <rect width="${W}" height="${H}" fill="#F7F8F9"/>
+  <text x="24" y="34" font-size="17" font-weight="600" fill="${C.ink}">The Time Machine agent answers from replayed history, not guesses</text>
+  <text x="24" y="56" font-size="13" fill="${C.muted}">Questions and the facts its three Rovo actions return for the sample project. Rovo words the final reply.</text>
+  ${blocks.join('')}
+</svg>`;
+}
+
 save('banner', banner(), 1280);
+save('agent-answers', agent(), 960);
 save('activity', activity(), 960);
 save('burndown-what-if', burndown(), 960);
 save('sprints-what-if', sprints(), 960);
