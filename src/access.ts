@@ -2,12 +2,26 @@ import api, { route } from '@forge/api';
 import { chunk } from './ingest/normalize';
 import { kindOf, type FieldIds, type IssueMeta, type RawEvent } from './engine';
 
-export async function requireProject(projectKey: string, permission = 'BROWSE_PROJECTS') {
+async function projectPermissions(projectKey: string, permissions: string) {
   const res = await api.asUser().requestJira(
-    route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=${permission}`,
+    route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=${permissions}`,
   );
-  if (!res.ok || !(await res.json() as any).permissions?.[permission]?.havePermission)
+  if (!res.ok) throw new Error(`Could not verify Jira permissions (HTTP ${res.status}).`);
+  const data = await res.json() as { permissions?: Record<string, { havePermission?: boolean }> };
+  return (key: string) => data.permissions?.[key]?.havePermission === true;
+}
+
+export async function requireProject(projectKey: string, permission = 'BROWSE_PROJECTS') {
+  const has = await projectPermissions(projectKey, permission);
+  if (!has(permission))
     throw new Error(`Jira permission required: ${permission}.`);
+}
+
+/** Administrative permissions never substitute for visibility in this project. */
+export async function canBuildHistory(projectKey: string) {
+  const has = await projectPermissions(projectKey, 'BROWSE_PROJECTS,ADMINISTER_PROJECTS,ADMINISTER');
+  if (!has('BROWSE_PROJECTS')) throw new Error('Jira permission required: BROWSE_PROJECTS.');
+  return has('ADMINISTER_PROJECTS') || has('ADMINISTER');
 }
 
 // Check immutable IDs as well as keys, since issues can move between projects.

@@ -95,7 +95,8 @@ export default function App() {
           <button className="secondary" onClick={onSample} disabled={!status || !!working}>
             {sample ? 'Return to project' : 'Load sample history'}
           </button>
-          <button className="primary" onClick={onBuild} disabled={busy || !!working}>
+          <button className="primary" onClick={onBuild} disabled={!status?.canBuild || busy || !!working}
+            title={status?.canBuild ? undefined : 'Requires a project or Jira administrator with project access'}>
             {busy || working === 'build' ? 'Building…' : ready ? 'Rebuild history' : 'Build history'}
           </button>
         </div>
@@ -118,7 +119,7 @@ export default function App() {
       {!display && status && (status.phase === 'idle' || status.phase === 'failed') && (
         <section className="card empty">
           <p>
-            Project administrators can build history in the background. Anyone can try four sample sprints in this tab.
+            A project or Jira administrator with project access can build history. Anyone can try four sample sprints in this tab.
           </p>
         </section>
       )}

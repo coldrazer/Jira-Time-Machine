@@ -47,7 +47,7 @@ The **Time Machine** agent has three read-only actions: `state-on-date`, `explai
 
 ## Access and upgrades
 
-A project administrator starts the build. On each timeline or Rovo request the app checks project access and verifies cached issue IDs and keys through Jira as the viewer. It excludes hidden issues and links before calculating metrics. Progress shows the phase and elapsed time. Refresh an open page to recheck access to an already downloaded replay.
+Project administrators and global Jira administrators can start builds for projects they can browse. On each timeline or Rovo request the app checks project access and verifies cached issue IDs and keys through Jira as the viewer. It excludes hidden issues and links before calculating metrics. Progress shows the phase and elapsed time. Refresh an open page to recheck access to an already downloaded replay.
 
 Sample history stays in memory. Explicitly ask Rovo to use sample data for your project to try the demo. What-if supports bringing completion forward. For historical statuses the engine uses Jira status IDs where available. Retired categories may remain unknown.
 
@@ -108,7 +108,7 @@ forge deploy
 forge install --product jira --site YOUR-SITE.atlassian.net
 ```
 
-As a Jira project administrator, open your project, choose **Time Machine** in the project sidebar, and press **Build history**. To try it without real history, press **Load sample history**.
+As a project or Jira administrator with browse access, open your project, choose **Time Machine** in the project sidebar, and press **Build history**. To try it without real history, press **Load sample history**.
 
 After code changes: `npm run build:ui && forge deploy`. Use `forge tunnel` for live backend logs.
 

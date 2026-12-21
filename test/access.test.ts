@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest';
-import { visibleHistory, requireProject } from '../src/access';
+import { visibleHistory, requireProject, canBuildHistory } from '../src/access';
 import { buildSample } from '../src/engine/sample';
 import { buildTimeline, packTimeline } from '../src/engine';
 
@@ -12,6 +12,26 @@ vi.mock('@forge/api', () => ({
 const sample = buildSample();
 const issues = sample.issues.map((i, n) => ({ ...i, id: String(n) }));
 const reply = (data: unknown) => ({ ok: true, json: async () => data });
+
+it.each([
+  [true, false, true],
+  [false, true, true],
+  [false, false, false],
+])('checks project admin %s and Jira admin %s with browse access', async (project, global, allowed) => {
+  request.mockResolvedValueOnce(reply({ permissions: {
+    BROWSE_PROJECTS: { havePermission: true },
+    ADMINISTER_PROJECTS: { havePermission: project },
+    ADMINISTER: { havePermission: global },
+  }}));
+  expect(await canBuildHistory('SHOP')).toBe(allowed);
+});
+
+it('denies even global administrators without browse access and fails closed on API errors', async () => {
+  request.mockResolvedValueOnce(reply({ permissions: { ADMINISTER: { havePermission: true } } }))
+    .mockResolvedValueOnce({ ok: false, status: 403 });
+  await expect(canBuildHistory('SHOP')).rejects.toThrow('BROWSE_PROJECTS');
+  await expect(canBuildHistory('SHOP')).rejects.toThrow('HTTP 403');
+});
 
 it('removes inaccessible and moved issues, including inbound and historical links', async () => {
   const allowed = issues.filter(i => i.key !== 'TMDEMO-12');

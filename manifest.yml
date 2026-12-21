@@ -1,6 +1,5 @@
 app:
-  # `forge register` replaces this id with your own app id.
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/4277902c-d7c6-4496-b870-126a51260f91
   runtime:
     name: nodejs22.x
 
@@ -31,7 +30,8 @@ modules:
   rovo:agent:
     - key: time-machine-agent
       name: Time Machine
-      description: Answers questions about a Jira project's history and runs what-if replays.
+      description: Answers questions about a Jira project's history and runs what-if
+        replays.
       prompt: |
         You are Time Machine, an assistant that explains how a Jira project's sprints unfolded.
         Use the actions to read the project's replayed history; never guess numbers or dates.
@@ -55,7 +55,9 @@ modules:
       name: Project on a date
       function: agent-state-on-date
       actionVerb: GET
-      description: Returns the replayed state of a Jira project at the end of one day, with issues per status, the sprint running, issues waiting on a blocker, and that day's changes.
+      description: Returns the replayed state of a Jira project at the end of one day,
+        with issues per status, the sprint running, issues waiting on a blocker,
+        and that day's changes.
       inputs:
         sample:
           title: Sample history
@@ -76,7 +78,8 @@ modules:
       name: Explain a sprint
       function: agent-explain-sprint
       actionVerb: GET
-      description: Returns a sprint's committed, added, completed and carried-over story points, the day it went off track and why.
+      description: Returns a sprint's committed, added, completed and carried-over
+        story points, the day it went off track and why.
       inputs:
         sample:
           title: Sample history
@@ -92,12 +95,15 @@ modules:
           title: Sprint name
           type: string
           required: false
-          description: The sprint's name, for example Sprint 2. Defaults to the sprint running now.
+          description: The sprint's name, for example Sprint 2. Defaults to the sprint
+            running now.
     - key: run-what-if
       name: Run a what-if
       function: agent-run-what-if
       actionVerb: GET
-      description: Replays the project as if one issue had finished earlier, and returns which issues move and how each sprint's totals change. Changes nothing in Jira.
+      description: Replays the project as if one issue had finished earlier, and
+        returns which issues move and how each sprint's totals change. Changes
+        nothing in Jira.
       inputs:
         sample:
           title: Sample history

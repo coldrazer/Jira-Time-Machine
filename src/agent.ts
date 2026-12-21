@@ -33,16 +33,19 @@ async function load(payload: Payload) {
   return { projectKey, ...data, sampleData: false };
 }
 
-async function answer<T>(fn: () => Promise<T>): Promise<T | { error: string }> {
+async function answer<T>(action: string, fn: () => Promise<T>): Promise<T | { error: string }> {
   try {
-    return await fn();
+    const result = await fn();
+    console.info('Time Machine: agent action completed', action);
+    return result;
   } catch (err) {
+    console.warn('Time Machine: agent action failed', action);
     return { error: (err as Error).message };
   }
 }
 
 export const stateOnDate = (payload: Payload) =>
-  answer(async () => {
+  answer('state-on-date', async () => {
     const { projectKey, timeline, sprints, sampleData } = await load(payload);
     const date = String(payload.date ?? '').trim() || dayKey(Date.now());
     if (!DAY.test(date)) throw new Error('Give the date as YYYY-MM-DD.');
@@ -50,7 +53,7 @@ export const stateOnDate = (payload: Payload) =>
   });
 
 export const explainSprint = (payload: Payload) =>
-  answer(async () => {
+  answer('explain-sprint', async () => {
     const { projectKey, timeline, sprints, sampleData } = await load(payload);
     const sprint = findSprint(sprints, payload.sprintName ? String(payload.sprintName) : undefined, Date.now());
     if (!sprint) throw new Error(`No sprint called "${payload.sprintName}" in ${projectKey}. Sprints: ${sprints.map((s) => s.name).join(', ')}.`);
@@ -58,7 +61,7 @@ export const explainSprint = (payload: Payload) =>
   });
 
 export const runWhatIf = (payload: Payload) =>
-  answer(async () => {
+  answer('run-what-if', async () => {
     const { projectKey, timeline, sprints, sampleData } = await load(payload);
     const issue = String(payload.issueKey ?? '').trim().toUpperCase();
     const date = String(payload.date ?? '').trim();

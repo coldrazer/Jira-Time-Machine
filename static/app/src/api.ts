@@ -6,6 +6,7 @@ export type Phase = 'idle' | 'discovering' | 'changelogs' | 'ready' | 'failed';
 
 export interface Status {
   projectKey: string;
+  canBuild: boolean;
   phase: Phase;
   published: string | null;
   startedAt: number | null;

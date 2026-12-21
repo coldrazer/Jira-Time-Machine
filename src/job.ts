@@ -60,6 +60,10 @@ export async function markDiscoveryDone(projectKey: string, jobId: string): Prom
 }
 
 export async function failJob(projectKey: string, jobId: string, error: string): Promise<void> {
+  // Jira error bodies can contain private data. Log only the operation and HTTP code.
+  const stage = error.startsWith('Issue discovery') ? 'discovery' :
+    error.startsWith('Changelog ingest') ? 'changelogs' : 'queue';
+  console.error('Time Machine: build failed', { stage, status: /Jira returned (\d{3})/.exec(error)?.[1] });
   await exec(`UPDATE tm_job SET phase = 'failed', error = ?, updated_at = ? WHERE project_key = ? AND job_id = ? AND phase IN ('discovering','changelogs')`,
     error.slice(0, 2000), Date.now(), projectKey, jobId);
 }
@@ -78,6 +82,7 @@ export async function completeIfDone(projectKey: string, jobId: string): Promise
     Date.now(), projectKey, jobId,
   );
   if (!res.affectedRows) return false;
+  console.info('Time Machine: build published');
   // Publication already succeeded. Cleanup failures must not invalidate it.
   try {
     await pruneBuilds(projectKey);
