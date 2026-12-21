@@ -63,6 +63,15 @@ export function buildTimeline(issueList: IssueMeta[], raw: RawEvent[], fields: F
     issues[i.key] = i;
     if (i.current.status && i.current.statusCategory) categories[i.current.status] = i.current.statusCategory;
   }
+  // Jira changelogs retain status IDs even when a workflow label changes.
+  if (fields.statusCategories) {
+    for (const e of raw) {
+      if (e.fieldId !== 'status' && e.field.toLowerCase() !== 'status') continue;
+      for (const [id, label] of [[e.fromVal, e.fromStr], [e.toVal, e.toStr]]) {
+        if (id && label) categories[label] = fields.statusCategories[id] ?? categories[label] ?? 'unknown';
+      }
+    }
+  }
   const changes = parseChanges(raw, fields, new Set(Object.keys(issues)));
 
   const baseline: Record<string, IssueSnap> = {};
@@ -72,9 +81,12 @@ export function buildTimeline(issueList: IssueMeta[], raw: RawEvent[], fields: F
   }
   for (let k = changes.length - 1; k >= 0; k--) applyChange(baseline[changes[k].key], changes[k], false);
 
-  const created = issueList.map((i) => i.createdAt);
-  const start = Math.min(...created, ...changes.map((c) => c.at));
-  const end = Math.max(...created, ...changes.map((c) => c.at));
+  let start = changes[0]?.at ?? Infinity;
+  let end = changes.at(-1)?.at ?? -Infinity;
+  for (const issue of issueList) {
+    start = Math.min(start, issue.createdAt);
+    end = Math.max(end, issue.createdAt);
+  }
   return { issues, baseline, changes, categories, start: Number.isFinite(start) ? start : 0, end: Number.isFinite(end) ? end : 0 };
 }
 

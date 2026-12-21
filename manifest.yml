@@ -36,7 +36,7 @@ modules:
         You are Time Machine, an assistant that explains how a Jira project's sprints unfolded.
         Use the actions to read the project's replayed history; never guess numbers or dates.
         Answer with dates (for example 2026-11-20), issue keys and story points.
-        When a result has sampleData true, say that the project holds generated sample history.
+        When a result has sampleData true, say the answer uses generated sample history.
         For "when did the sprint go off track", call explain-sprint and give offTrackOn and the reasons.
         For "what if ISSUE had finished on DATE", call run-what-if and say which issues move and how sprint totals change.
         If an action returns an error, tell the user what it says.
@@ -57,6 +57,11 @@ modules:
       actionVerb: GET
       description: Returns the replayed state of a Jira project at the end of one day, with issues per status, the sprint running, issues waiting on a blocker, and that day's changes.
       inputs:
+        sample:
+          title: Sample history
+          type: boolean
+          required: false
+          description: Set true only for an explicit request to use sample data.
         projectKey:
           title: Project key
           type: string
@@ -73,6 +78,11 @@ modules:
       actionVerb: GET
       description: Returns a sprint's committed, added, completed and carried-over story points, the day it went off track and why.
       inputs:
+        sample:
+          title: Sample history
+          type: boolean
+          required: false
+          description: Set true only for an explicit request to use sample data.
         projectKey:
           title: Project key
           type: string
@@ -87,8 +97,13 @@ modules:
       name: Run a what-if
       function: agent-run-what-if
       actionVerb: GET
-      description: Replays the project as if one issue had finished on a different day, and returns which issues move and how each sprint's totals change. Changes nothing in Jira.
+      description: Replays the project as if one issue had finished earlier, and returns which issues move and how each sprint's totals change. Changes nothing in Jira.
       inputs:
+        sample:
+          title: Sample history
+          type: boolean
+          required: false
+          description: Set true only for an explicit request to use sample data.
         projectKey:
           title: Project key
           type: string

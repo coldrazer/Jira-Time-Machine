@@ -20,7 +20,7 @@ function link(str: string | null, key: string | null): LinkChange {
   return null; // other link types are not tracked
 }
 
-export function kindOf(e: RawEvent, fields: FieldIds): Kind | null {
+export function kindOf(e: Pick<RawEvent, 'field' | 'fieldId'>, fields: FieldIds): Kind | null {
   const id = e.fieldId ?? '';
   const name = e.field.toLowerCase();
   if (id === 'status' || name === 'status') return 'status';

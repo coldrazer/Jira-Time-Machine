@@ -1,9 +1,12 @@
 import Resolver from '@forge/resolver';
 import { ensureSchema } from './db/schema';
-import { getJob, getProgress, startJob } from './job';
+import { getJob, failJob, startJob } from './job';
 import { issuesQueue } from './queues';
-import { loadSampleInto, loadTimeline } from './store';
+import { loadTimeline } from './store';
 import { packTimeline } from './engine/pack';
+
+import { requireProject } from './access';
+import { randomUUID } from 'node:crypto';
 
 const resolver = new Resolver();
 
@@ -16,36 +19,36 @@ function projectKeyOf(context: any): string {
 
 async function status(projectKey: string) {
   const job = await getJob(projectKey);
-  const progress = await getProgress(projectKey);
+
   return {
     projectKey,
-    phase: job?.phase ?? 'idle',
+    phase: job?.phase === 'ready' && !job.published_id ? 'idle' : job?.phase ?? 'idle',
+    published: job?.published_id ?? null,
     startedAt: job ? Number(job.started_at) : null,
     updatedAt: job ? Number(job.updated_at) : null,
-    error: job?.error ?? null,
-    source: job?.source ?? 'jira',
-    ...progress,
+    error: job?.error ? 'Build failed. Ask a project administrator to retry.' : null,
+    source: 'jira',
   };
 }
 
 resolver.define('getStatus', async ({ context }) => {
   await ensureSchema();
-  return status(projectKeyOf(context));
+  const projectKey = projectKeyOf(context);
+  await requireProject(projectKey);
+  return status(projectKey);
 });
 
 resolver.define('startBuild', async ({ context }) => {
   await ensureSchema();
   const projectKey = projectKeyOf(context);
-  const jobId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  await requireProject(projectKey, 'ADMINISTER_PROJECTS');
+  const jobId = randomUUID();
   await startJob(projectKey, jobId);
-  await issuesQueue.push({ body: { projectKey, jobId, step: 'start', cursor: null } });
-  return status(projectKey);
-});
-
-resolver.define('loadSample', async ({ context }) => {
-  await ensureSchema();
-  const projectKey = projectKeyOf(context);
-  await loadSampleInto(projectKey);
+  try {
+    await issuesQueue.push({ body: { projectKey, jobId, step: 'start', cursor: null } });
+  } catch {
+    await failJob(projectKey, jobId, 'Queue unavailable');
+  }
   return status(projectKey);
 });
 
@@ -56,8 +59,7 @@ resolver.define('loadSample', async ({ context }) => {
 resolver.define('getTimeline', async ({ context }) => {
   await ensureSchema();
   const projectKey = projectKeyOf(context);
-  const job = await getJob(projectKey);
-  if (job?.phase !== 'ready') throw new Error('History is not built yet. Press Build history first.');
+  await requireProject(projectKey);
   const { timeline, sprints, source } = await loadTimeline(projectKey);
   return { projectKey, source, sprints, timeline: packTimeline(timeline) };
 });

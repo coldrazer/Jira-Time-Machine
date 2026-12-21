@@ -1,7 +1,8 @@
-import api, { route } from '@forge/api';
+import { requireProject } from './access';
+import { buildSample } from './engine/sample';
+import { buildTimeline } from './engine';
 import { ensureSchema } from './db/schema';
 import { dayKey, findSprint, projectOnDay, sprintStory, whatIfSummary } from './engine';
-import { getJob } from './job';
 import { loadTimeline } from './store';
 
 // Rovo action handlers. Inputs come from the model and may be wrong, so each one is checked:
@@ -20,27 +21,16 @@ function projectKeyFrom(payload: Payload): string {
   return key;
 }
 
-async function userCanBrowse(projectKey: string): Promise<boolean> {
-  const res = await api
-    .asUser()
-    .requestJira(route`/rest/api/3/mypermissions?projectKey=${projectKey}&permissions=BROWSE_PROJECTS`, {
-      headers: { Accept: 'application/json' },
-    });
-  if (!res.ok) return false;
-  const body = (await res.json()) as { permissions?: { BROWSE_PROJECTS?: { havePermission?: boolean } } };
-  return !!body.permissions?.BROWSE_PROJECTS?.havePermission;
-}
-
 async function load(payload: Payload) {
   await ensureSchema();
   const projectKey = projectKeyFrom(payload);
-  if (!(await userCanBrowse(projectKey))) throw new Error(`You don't have access to project ${projectKey}.`);
-  const job = await getJob(projectKey);
-  if (job?.phase !== 'ready') {
-    throw new Error(`Time Machine has no history for ${projectKey} yet. Open Time Machine in that project and press Build history.`);
+  await requireProject(projectKey);
+  if (payload.sample === true) {
+    const s = buildSample((projectKey + 'DEMO').slice(0, 40));
+    return { projectKey, timeline: buildTimeline(s.issues, s.events, s.fields), sprints: s.sprints, sampleData: true };
   }
   const data = await loadTimeline(projectKey);
-  return { projectKey, ...data, sampleData: data.source === 'sample' };
+  return { projectKey, ...data, sampleData: false };
 }
 
 async function answer<T>(fn: () => Promise<T>): Promise<T | { error: string }> {

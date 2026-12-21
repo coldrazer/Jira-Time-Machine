@@ -2,13 +2,13 @@ import type { AsyncEvent } from '@forge/events';
 import { exec, insertIgnoringDuplicates } from '../db/sql';
 import { ensureSchema } from '../db/schema';
 import { bulkFetchChangelogs, ChangeHistory, getIssueChangelog, JiraError, RateLimited } from '../jira';
-import { completeIfDone, failJob, isCurrent } from '../job';
+import { completeIfDone, failJob, getJob, isCurrent } from '../job';
 import { ChangelogsEvent, changelogsQueue, MAX_DELAY_S, WORK_BUDGET_MS } from '../queues';
 import { EVENT_COLUMNS, historiesToRows } from './normalize';
 
-async function markDone(keys: string[]): Promise<void> {
+async function markDone(projectKey: string, jobId: string, keys: string[]): Promise<void> {
   if (!keys.length) return;
-  await exec(`UPDATE tm_issue SET log_done = 1 WHERE issue_key IN (${keys.map(() => '?').join(', ')})`, ...keys);
+  await exec(`UPDATE tm_build_issue SET log_done = 1 WHERE project_key = ? AND build_id = ? AND issue_key IN (${keys.map(() => '?').join(', ')})`, projectKey, jobId, ...keys);
 }
 
 /**
@@ -16,7 +16,7 @@ async function markDone(keys: string[]): Promise<void> {
  * Inserts are idempotent, so a retry or a re-queued batch never duplicates events.
  */
 export async function ingestChangelogs(event: AsyncEvent<ChangelogsEvent>): Promise<void> {
-  const body = event.body;
+  const body = { ...event.body };
   const { projectKey, jobId, keys, ids } = body;
   const started = Date.now();
   const overBudget = () => Date.now() - started > WORK_BUDGET_MS;
@@ -24,6 +24,9 @@ export async function ingestChangelogs(event: AsyncEvent<ChangelogsEvent>): Prom
     await ensureSchema();
     if (!(await isCurrent(projectKey, jobId))) return;
 
+    const job = await getJob(projectKey);
+    if (job?.job_id !== jobId || !job.fields_json) return;
+    const fields = JSON.parse(job.fields_json);
     if ((body.mode ?? 'bulk') === 'bulk') {
       const keyById = new Map(ids.map((id, i) => [id, keys[i]]));
       let token = body.token ?? undefined;
@@ -36,13 +39,14 @@ export async function ingestChangelogs(event: AsyncEvent<ChangelogsEvent>): Prom
           const page = await bulkFetchChangelogs(ids, token);
           const rows = page.issueChangeLogs.flatMap((log) => {
             const key = keyById.get(String(log.issueId));
-            return key ? historiesToRows(projectKey, key, log.changeHistories) : [];
+            return key ? historiesToRows(projectKey, key, log.changeHistories, fields) : [];
           });
-          await insertIgnoringDuplicates('tm_event', EVENT_COLUMNS, rows);
+          await insertIgnoringDuplicates('tm_build_event', EVENT_COLUMNS, rows, jobId);
           token = page.nextPageToken;
+          body.token = token ?? null;
           if (!token) break;
         }
-        await markDone(keys);
+        await markDone(projectKey, jobId, keys);
         await completeIfDone(projectKey, jobId);
         return;
       } catch (err) {
@@ -66,9 +70,12 @@ export async function ingestChangelogs(event: AsyncEvent<ChangelogsEvent>): Prom
         startAt += page.values.length;
         if (page.isLast !== false || page.values.length === 0) break;
       }
-      await insertIgnoringDuplicates('tm_event', EVENT_COLUMNS, historiesToRows(projectKey, key, histories));
-      await markDone([key]);
+      await insertIgnoringDuplicates('tm_build_event', EVENT_COLUMNS, historiesToRows(projectKey, key, histories, fields), jobId);
+      await markDone(projectKey, jobId, [key]);
       remaining.shift();
+      body.mode = 'single';
+      body.keys = remaining;
+      body.ids = [];
     }
     await completeIfDone(projectKey, jobId);
   } catch (err) {

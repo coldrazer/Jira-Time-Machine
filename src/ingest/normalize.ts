@@ -1,4 +1,5 @@
 // Pure helpers: no Forge imports, so they are unit-tested locally.
+import { kindOf } from '../engine/parse';
 import type { ChangeHistory, JiraField, JiraSprint } from '../jira';
 
 export interface FieldMap {
@@ -73,12 +74,15 @@ export const EVENT_COLUMNS = [
 ];
 
 /** One row per changed field. Items inside one history entry share its timestamp and apply together. */
-export function historiesToRows(projectKey: string, issueKey: string, histories: ChangeHistory[]): unknown[][] {
+export function historiesToRows(projectKey: string, issueKey: string, histories: ChangeHistory[], fields: FieldMap = { sprint: null, points: [] }): unknown[][] {
   const rows: unknown[][] = [];
   for (const h of histories) {
     const at = Date.parse(h.created);
     if (!Number.isFinite(at)) continue;
     h.items.forEach((item, idx) => {
+      if (item.fieldId?.startsWith('customfield_') && item.fieldId !== fields.sprint &&
+          !fields.points.includes(item.fieldId)) return;
+      if (!kindOf({ field: item.field, fieldId: item.fieldId ?? null }, fields)) return;
       rows.push([
         `${h.id}:${idx}`,
         projectKey,
@@ -91,7 +95,7 @@ export function historiesToRows(projectKey: string, issueKey: string, histories:
         clip(item.from ?? null),
         clip(item.fromString ?? null),
         clip(item.to ?? null),
-        clip(item.toString ?? null),
+        clip(typeof item.toString === 'string' ? item.toString : null),
         clip(h.author?.displayName ?? null, 255),
       ]);
     });

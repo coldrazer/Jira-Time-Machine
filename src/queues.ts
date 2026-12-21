@@ -3,7 +3,9 @@ import { Queue } from '@forge/events';
 export interface IssuesEvent extends Record<string, unknown> {
   projectKey: string;
   jobId: string;
-  step: 'start' | 'search';
+  step: 'start' | 'boards' | 'search';
+  board?: number;
+  sprint?: number;
   cursor?: string | null;
 }
 

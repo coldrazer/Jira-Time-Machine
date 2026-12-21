@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getStatus, getTimeline, loadSample, startBuild, Status, TimelinePayload } from './api';
+import { getStatus, getTimeline, startBuild, Status, TimelinePayload } from './api';
+import { buildSample } from '../../../src/engine/sample';
+import { buildTimeline } from '../../../src/engine';
 import TimeMachine from './TimeMachine';
 
 const BUSY = new Set(['discovering', 'changelogs']);
-const fmt = (n: number) => n.toLocaleString();
+
 
 function elapsed(from: number | null, to: number | null): string {
   if (!from) return '';
@@ -14,8 +16,9 @@ function elapsed(from: number | null, to: number | null): string {
 export default function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const [timeline, setTimeline] = useState<TimelinePayload | null>(null);
+  const [sample, setSample] = useState<TimelinePayload | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [working, setWorking] = useState<null | 'build' | 'sample' | 'timeline'>(null);
+  const [working, setWorking] = useState<null | 'build' | 'timeline'>(null);
   const timer = useRef<number>();
 
   const run = useCallback(async <T,>(kind: typeof working, fn: () => Promise<T>): Promise<T | null> => {
@@ -54,23 +57,27 @@ export default function App() {
 
   // Load the replay once history is ready, and again after every rebuild.
   useEffect(() => {
-    if (status?.phase !== 'ready') return;
-    run('timeline', getTimeline).then((t) => t && setTimeline(t));
-  }, [status?.phase, status?.startedAt, run]);
+    if (!status?.published) return;
+    let active = true;
+    run('timeline', getTimeline).then(t => { if (active) setTimeline(t); });
+    return () => { active = false; };
+  }, [status?.published, run]);
 
   const busy = !!status && BUSY.has(status.phase);
   const onBuild = async () => {
-    setTimeline(null);
+    setSample(null);
     const s = await run('build', startBuild);
     if (s) setStatus(s);
   };
-  const onSample = async () => {
-    setTimeline(null);
-    const s = await run('sample', loadSample);
-    if (s) setStatus(s);
+  const onSample = () => {
+    if (sample) return setSample(null);
+    if (!status) return;
+    const data = buildSample((status.projectKey + 'DEMO').slice(0, 40));
+    setSample({ projectKey: status.projectKey, source: 'sample', sprints: data.sprints,
+      timeline: buildTimeline(data.issues, data.events, data.fields) });
   };
-  const pct = status && status.issues ? Math.round((status.changelogsDone / status.issues) * 100) : 0;
-  const ready = status?.phase === 'ready';
+  const ready = !!status?.published;
+  const display = sample ?? timeline;
 
   return (
     <main className="tm">
@@ -78,18 +85,18 @@ export default function App() {
         <div>
           <h1>Time Machine</h1>
           <p className="muted">
-            {status?.source === 'sample' && ready ? (
+            {sample ? (
               <span className="sample">Sample data</span>
             ) : null}
             Replay {status ? status.projectKey : 'this project'} day by day from its issue history.
           </p>
         </div>
         <div className="actions">
-          <button className="secondary" onClick={onSample} disabled={busy || !!working}>
-            {working === 'sample' ? 'Loading sample…' : 'Load sample history'}
+          <button className="secondary" onClick={onSample} disabled={!status || !!working}>
+            {sample ? 'Return to project' : 'Load sample history'}
           </button>
           <button className="primary" onClick={onBuild} disabled={busy || !!working}>
-            {busy || working === 'build' ? 'Building…' : ready && status?.source === 'jira' ? 'Rebuild history' : 'Build history'}
+            {busy || working === 'build' ? 'Building…' : ready ? 'Rebuild history' : 'Build history'}
           </button>
         </div>
       </header>
@@ -104,36 +111,25 @@ export default function App() {
             <Step label="Read every changelog" state={status.phase === 'discovering' ? 'todo' : 'active'} />
             <Step label="Ready to replay" state="todo" />
           </div>
-          <div className="bar" aria-label={`${pct}% of changelogs read`}>
-            <div className="fill" style={{ width: `${pct}%` }} />
-          </div>
-          <dl className="stats">
-            <Stat label="Issues" value={fmt(status.issues)} />
-            <Stat label="Changelogs read" value={`${fmt(status.changelogsDone)} / ${fmt(status.issues)}`} />
-            <Stat label="Events" value={fmt(status.events)} />
-            <Stat label="Sprints" value={fmt(status.sprints)} />
-            <Stat label="Time" value={elapsed(status.startedAt, null)} />
-          </dl>
+          <p>Elapsed time {elapsed(status.startedAt, null)}</p>
         </section>
       )}
 
-      {status && (status.phase === 'idle' || status.phase === 'failed') && (
+      {!display && status && (status.phase === 'idle' || status.phase === 'failed') && (
         <section className="card empty">
           <p>
-            Press Build history to read every issue's changelog in this project; large projects take a few minutes and you
-            can leave the page. To see how it works first, load the sample history: four sprints of a made-up team, stored
-            for this project only.
+            Project administrators can build history in the background. Anyone can try four sample sprints in this tab.
           </p>
         </section>
       )}
 
-      {ready && !timeline && working === 'timeline' && <p className="muted">Loading the timeline…</p>}
-      {ready && !timeline && !working && error && (
+      {ready && !display && working === 'timeline' && <p className="muted">Loading the timeline…</p>}
+      {ready && !display && !working && error && (
         <section className="card empty">
           <p>The timeline didn't load. Press Rebuild history, or reload the page to try again.</p>
         </section>
       )}
-      {ready && timeline && <TimeMachine data={timeline} />}
+      {display && <TimeMachine key={sample ? "sample" : status?.published ?? "jira"} data={display} />}
     </main>
   );
 }
@@ -143,15 +139,6 @@ function Step({ label, state }: { label: string; state: 'todo' | 'active' | 'don
     <div className={`step ${state}`}>
       <span className="dot" />
       {label}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
     </div>
   );
 }

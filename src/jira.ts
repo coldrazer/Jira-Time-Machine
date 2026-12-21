@@ -35,6 +35,13 @@ export interface JiraField {
   schema?: { custom?: string };
 }
 
+export async function statusCategories(projectKey: string) {
+  const types = await call<Array<{ statuses: Array<{ id: string; statusCategory: { key: string } }> }>>(
+    route`/rest/api/3/project/${projectKey}/statuses`,
+  );
+  return Object.fromEntries(types.flatMap(type => type.statuses.map(s => [s.id, s.statusCategory.key])));
+}
+
 export const getFields = () => call<JiraField[]>(route`/rest/api/3/field`);
 
 export interface SearchPage {

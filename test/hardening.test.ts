@@ -72,3 +72,17 @@ describe('replay edge cases', () => {
     expect(stateAt(t, 0).issues).toEqual({});
   });
 });
+
+it('bounds a large history without spreading arguments', () => {
+  const events = Array.from({ length: 150_000 }, (_, n) => raw({ at: n + 10, historyId: n }));
+  const t = buildTimeline([issue('A-1', 1, {})], events, SAMPLE_FIELDS);
+  expect([t.start, t.end, t.changes.length]).toEqual([1, 150009, 150000]);
+});
+
+it('uses Jira status IDs for historical labels and avoids guessing retired categories', () => {
+  const t = buildTimeline([issue('A-1', 1, {})], [
+    raw({ fromVal: '21', fromStr: 'Terminé', toVal: '33', toStr: 'Incomplete' }),
+  ], { ...SAMPLE_FIELDS, statusCategories: { '21': 'done' } });
+  expect(t.categories['Terminé']).toBe('done');
+  expect(t.categories.Incomplete).toBe('unknown');
+});

@@ -69,6 +69,9 @@ export function whatIf(t: Timeline, edit: WhatIfEdit, sprints: SprintLike[] = []
   const visited = new Set<string>();
 
   const origDone = finishedAt(t, edit.issue);
+  if (!t.issues[edit.issue] || !Number.isFinite(edit.at) || edit.at < t.issues[edit.issue].createdAt)
+    throw new Error('Choose a valid finish date on or after issue creation.');
+  if (origDone !== null && edit.at > origDone) throw new Error('Choose an earlier finish date.');
   if (origDone === null) {
     // Never finished: add a move to the first done status the project uses.
     const doneName = Object.keys(t.categories).find((s) => t.categories[s] === 'done') ?? 'Done';
@@ -78,13 +81,12 @@ export function whatIf(t: Timeline, edit: WhatIfEdit, sprints: SprintLike[] = []
       { seq: seqBase + 1, id: `whatif:${edit.issue}:resolution`, at: edit.at, key: edit.issue, kind: 'resolution', from: null, to: 'Done', author: 'What-if' },
     );
     // A later change would otherwise undo the new done status.
-    for (const c of byKey(edit.issue)) if (workflow(c) && c.at > edit.at && !c.id.startsWith('whatif:')) c.at = edit.at - 1;
+    for (const c of byKey(edit.issue)) if (workflow(c) && c.at > edit.at && !c.id.startsWith('whatif:')) c.at = edit.at;
   } else {
     // Collapse every workflow change between the new and old finish onto the new finish, in order.
-    let n = 0;
     for (const c of byKey(edit.issue)) {
       if (!workflow(c)) continue;
-      if (c.at > edit.at && c.at <= origDone) c.at = edit.at + n++;
+      if (c.at > edit.at && c.at <= origDone) c.at = edit.at;
       else if (c.at > origDone) c.at += edit.at - origDone;
     }
   }
@@ -105,7 +107,7 @@ export function whatIf(t: Timeline, edit: WhatIfEdit, sprints: SprintLike[] = []
       visited.add(b);
       const bDone = finishedAt(t, b);
       for (const c of byKey(b)) {
-        if (workflow(c) && c.at >= start) c.at = Math.max(c.at - delta, newDone + 1);
+        if (workflow(c) && c.at >= start) c.at = Math.max(c.at - delta, newDone + 1, t.issues[b].createdAt);
       }
       const bNew = finishedAt(t, b, [...changes].sort((x, y) => x.at - y.at || x.seq - y.seq));
       before.set(b, bDone);
@@ -139,8 +141,8 @@ export function whatIf(t: Timeline, edit: WhatIfEdit, sprints: SprintLike[] = []
   const timeline: Timeline = {
     ...t,
     changes: kept,
-    start: Math.min(t.start, ...kept.map((c) => c.at)),
-    end: Math.max(t.end, ...kept.map((c) => c.at)),
+    start: Math.min(t.start, kept[0]?.at ?? t.start),
+    end: Math.max(t.end, kept.at(-1)?.at ?? t.end),
   };
   return { timeline, moved, noLongerCarried };
 }

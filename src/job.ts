@@ -1,4 +1,4 @@
-import { exec, num, query } from './db/sql';
+import { deleteProjectRows, exec, num, query } from './db/sql';
 
 export type Phase = 'idle' | 'discovering' | 'changelogs' | 'ready' | 'failed';
 
@@ -11,6 +11,8 @@ export interface JobRow {
   started_at: number;
   updated_at: number;
   error: string | null;
+  published_id: string | null;
+  published_fields: string | null;
   source?: string;
 }
 
@@ -22,7 +24,7 @@ export async function getJob(projectKey: string): Promise<JobRow | null> {
 /** A newer "Build history" click replaces the job id; work queued for an older job stops quietly. */
 export async function isCurrent(projectKey: string, jobId: string): Promise<boolean> {
   const job = await getJob(projectKey);
-  return !!job && job.job_id === jobId && job.phase !== 'failed';
+  return !!job && job.job_id === jobId && ['discovering', 'changelogs'].includes(job.phase);
 }
 
 export async function startJob(
@@ -44,11 +46,6 @@ export async function startJob(
   );
 }
 
-export async function markReady(projectKey: string, jobId: string): Promise<void> {
-  await exec(`UPDATE tm_job SET phase = 'ready', discovery_done = 1, updated_at = ? WHERE project_key = ? AND job_id = ?`,
-    Date.now(), projectKey, jobId);
-}
-
 export async function setFields(projectKey: string, jobId: string, fieldsJson: string): Promise<void> {
   await exec('UPDATE tm_job SET fields_json = ?, updated_at = ? WHERE project_key = ? AND job_id = ?',
     fieldsJson, Date.now(), projectKey, jobId);
@@ -63,39 +60,47 @@ export async function markDiscoveryDone(projectKey: string, jobId: string): Prom
 }
 
 export async function failJob(projectKey: string, jobId: string, error: string): Promise<void> {
-  await exec(`UPDATE tm_job SET phase = 'failed', error = ?, updated_at = ? WHERE project_key = ? AND job_id = ?`,
+  await exec(`UPDATE tm_job SET phase = 'failed', error = ?, updated_at = ? WHERE project_key = ? AND job_id = ? AND phase IN ('discovering','changelogs')`,
     error.slice(0, 2000), Date.now(), projectKey, jobId);
-}
-
-export interface Progress {
-  issues: number;
-  changelogsDone: number;
-  events: number;
-  sprints: number;
-}
-
-export async function getProgress(projectKey: string): Promise<Progress> {
-  const [issues] = await query<{ total: unknown; done: unknown }>(
-    'SELECT COUNT(*) AS total, SUM(log_done) AS done FROM tm_issue WHERE project_key = ?', projectKey);
-  const [events] = await query<{ n: unknown }>('SELECT COUNT(*) AS n FROM tm_event WHERE project_key = ?', projectKey);
-  const [sprints] = await query<{ n: unknown }>('SELECT COUNT(*) AS n FROM tm_sprint WHERE project_key = ?', projectKey);
-  return {
-    issues: num(issues?.total),
-    changelogsDone: num(issues?.done),
-    events: num(events?.n),
-    sprints: num(sprints?.n),
-  };
 }
 
 /** Called after discovery and after every changelog batch; whichever finishes last flips the job to ready. */
 export async function completeIfDone(projectKey: string, jobId: string): Promise<boolean> {
   const job = await getJob(projectKey);
   if (!job || job.job_id !== jobId || !num(job.discovery_done)) return false;
-  const p = await getProgress(projectKey);
-  if (p.changelogsDone < p.issues) return false;
+  const pending = await query(
+    'SELECT issue_key FROM tm_build_issue WHERE project_key = ? AND build_id = ? AND log_done = 0 LIMIT 1',
+    projectKey, jobId,
+  );
+  if (pending.length) return false;
   const res = await exec(
-    `UPDATE tm_job SET phase = 'ready', updated_at = ? WHERE project_key = ? AND job_id = ? AND phase = 'changelogs'`,
+    `UPDATE tm_job SET phase = 'ready', published_id = job_id, published_fields = fields_json, updated_at = ? WHERE project_key = ? AND job_id = ? AND phase = 'changelogs'`,
     Date.now(), projectKey, jobId,
   );
-  return (res.affectedRows ?? 0) > 0;
+  if (!res.affectedRows) return false;
+  // Publication already succeeded. Cleanup failures must not invalidate it.
+  try {
+    await pruneBuilds(projectKey);
+  } catch {
+    console.warn('Old history cleanup deferred until the next successful build.');
+  }
+  return true;
+}
+
+// Enumerate candidates before reading the pointers. New builds use fresh UUIDs,
+// so an unreferenced candidate can never become active again.
+async function pruneBuilds(projectKey: string) {
+  for (const name of ['event', 'issue', 'sprint']) {
+    const table = `tm_build_${name}`;
+    const candidates = await query<{ build_id: string }>(
+      `SELECT DISTINCT build_id FROM ${table} WHERE project_key = ?`, projectKey);
+    const job = await getJob(projectKey);
+    if (!job?.published_id) return;
+    for (const { build_id } of candidates) {
+      if (build_id === job.job_id || build_id === job.published_id) continue;
+      await deleteProjectRows(table, projectKey, build_id);
+    }
+    // Remove the pre-generation cache only after the first successful rebuild.
+    await deleteProjectRows(`tm_${name}`, projectKey);
+  }
 }

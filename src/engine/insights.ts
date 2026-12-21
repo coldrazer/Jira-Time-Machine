@@ -93,13 +93,18 @@ export interface WhatIfSummary {
 export function whatIfSummary(t: Timeline, sprints: SprintLike[], issue: string, day: string, now = t.end, offsetMinutes = 0): WhatIfSummary {
   if (!t.issues[issue]) throw new Error(`${issue} is not in this project's history`);
   // Finish at mid-afternoon of the chosen day.
-  const at = endOfDay(day, offsetMinutes) - 8 * 3_600_000;
+  const end = endOfDay(day, offsetMinutes);
+  if (!Number.isFinite(end) || dayKey(end, offsetMinutes) !== day || end < t.issues[issue].createdAt)
+    throw new Error('Choose a valid day on or after issue creation.');
+  const at = Math.max(t.issues[issue].createdAt, end - 8 * 3_600_000);
   const r = whatIf(t, { issue, at }, sprints);
   const done = finishedAt(t, issue);
+  const simulated = finishedAt(r.timeline, issue);
+  if (simulated === null) throw new Error('Unable to calculate a finish date for this issue.');
   return {
     issue,
     reallyFinished: done === null ? null : dayKey(done, offsetMinutes),
-    whatIfFinished: day,
+    whatIfFinished: dayKey(simulated, offsetMinutes),
     moved: r.moved.map((m) => ({
       issue: m.key,
       before: m.before === null ? null : dayKey(m.before, offsetMinutes),

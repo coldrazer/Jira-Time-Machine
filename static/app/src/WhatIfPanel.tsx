@@ -42,7 +42,7 @@ export default function WhatIfPanel({ timeline, sprints, days, now, result, show
 
   const run = () => {
     if (!issue || !chosen) return;
-    const r = whatIf(timeline, { issue, at: endOfDay(chosen, OFFSET) - 8 * 3_600_000 }, sprints);
+    const r = whatIf(timeline, { issue, at: Math.max(created, endOfDay(chosen, OFFSET) - 8 * 3_600_000) }, sprints);
     onResult(r, `${issue} done ${shortDay(chosen)}`);
     onShow(true);
   };

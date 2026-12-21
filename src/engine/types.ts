@@ -51,6 +51,7 @@ export interface Change {
 }
 
 export interface FieldIds {
+  statusCategories?: Record<string, string>;
   sprint: string | null;
   points: string[];
 }

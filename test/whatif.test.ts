@@ -55,3 +55,7 @@ describe('blockerCandidates', () => {
     expect(blockerCandidates(t)).toEqual(['TMDEMO-12']);
   });
 });
+
+it('rejects postponement instead of shifting dependents without the blocker', () => {
+  expect(() => whatIf(t, { issue: 'TMDEMO-12', at: day(27) }, sample.sprints)).toThrow('earlier');
+});

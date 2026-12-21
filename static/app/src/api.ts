@@ -7,14 +7,10 @@ export type Phase = 'idle' | 'discovering' | 'changelogs' | 'ready' | 'failed';
 export interface Status {
   projectKey: string;
   phase: Phase;
-  source: 'jira' | 'sample';
+  published: string | null;
   startedAt: number | null;
   updatedAt: number | null;
   error: string | null;
-  issues: number;
-  changelogsDone: number;
-  events: number;
-  sprints: number;
 }
 
 export interface SprintInfo {
@@ -40,7 +36,6 @@ async function call<T>(key: string, payload?: Record<string, unknown>): Promise<
 
 export const getStatus = () => call<Status>('getStatus');
 export const startBuild = () => call<Status>('startBuild');
-export const loadSample = () => call<Status>('loadSample');
 export async function getTimeline(): Promise<TimelinePayload> {
   const raw = await call<Omit<TimelinePayload, 'timeline'> & { timeline: PackedTimeline }>('getTimeline');
   return { ...raw, timeline: unpackTimeline(raw.timeline) };

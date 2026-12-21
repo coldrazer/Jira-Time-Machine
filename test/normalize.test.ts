@@ -80,7 +80,7 @@ describe('historiesToRows', () => {
   it('clips long text so a batch stays under the SQL request limit', () => {
     const long = 'x'.repeat(5000);
     const [row] = historiesToRows('TM', 'TM-1', [
-      { id: '1', created: '2026-11-03T09:15:00Z', items: [{ field: 'description', fromString: long, toString: long }] },
+      { id: '1', created: '2026-11-03T09:15:00Z', items: [{ field: 'status', fromString: long, toString: long }] },
     ]);
     expect((row[9] as string).length).toBe(500);
   });
@@ -96,4 +96,16 @@ describe('sprintRow and chunk', () => {
   it('splits into fixed-size batches', () => {
     expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
   });
+});
+
+it('discards unrelated fields before storage and keeps original change indices', () => {
+  const rows = historiesToRows('A', 'A-1', [{
+    id: '3', created: '2026-01-01T00:00:00Z', items: [
+      { field: 'description', toString: 'private' },
+      { field: 'Status', fieldId: 'customfield_99', fromString: 'private', toString: null },
+      { field: 'Points', fieldId: 'customfield_1', toString: '5' },
+    ],
+  }], { sprint: null, points: ['customfield_1'] });
+  expect(rows.map(row => row[0])).toEqual(['3:2']);
+  expect(JSON.stringify(rows)).not.toContain('private');
 });

@@ -48,3 +48,8 @@ describe('findSprint', () => {
     expect(findSprint(sample.sprints, undefined, now)?.name).toBe('Sprint 4');
   });
 });
+
+it('rejects invalid and postponed agent finish dates', () => {
+  expect(() => whatIfSummary(t, sample.sprints, 'TMDEMO-12', '2026-11-29')).toThrow('earlier');
+  expect(() => whatIfSummary(t, sample.sprints, 'TMDEMO-12', '2026-02-30')).toThrow('valid');
+});

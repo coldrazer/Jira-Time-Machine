@@ -19,8 +19,10 @@ export async function insertIgnoringDuplicates(
   table: string,
   columns: string[],
   rows: unknown[][],
+  buildId: string,
   batchSize = 150,
 ): Promise<number> {
+  columns = [...columns, 'build_id'];
   let written = 0;
   const tuple = `(${columns.map(() => '?').join(', ')})`;
   for (let i = 0; i < rows.length; i += batchSize) {
@@ -28,16 +30,18 @@ export async function insertIgnoringDuplicates(
     const statement =
       `INSERT INTO ${table} (${columns.join(', ')}) VALUES ${batch.map(() => tuple).join(', ')} ` +
       `ON DUPLICATE KEY UPDATE ${columns[0]} = ${columns[0]}`;
-    const res = await exec(statement, ...batch.flat());
+    const res = await exec(statement, ...batch.flatMap(row => [...row, buildId]));
     written += res.affectedRows ?? 0;
   }
   return written;
 }
 
 /** Deletes a project's rows in chunks so no single statement runs into the 10 s DML timeout. */
-export async function deleteProjectRows(table: string, projectKey: string, chunk = 5000): Promise<void> {
+export async function deleteProjectRows(table: string, projectKey: string, buildId?: string, chunk = 5000): Promise<void> {
   for (;;) {
-    const res = await exec(`DELETE FROM ${table} WHERE project_key = ? LIMIT ${chunk}`, projectKey);
+    const clause = buildId ? ' AND build_id = ?' : '';
+    const res = await exec(`DELETE FROM ${table} WHERE project_key = ?${clause} LIMIT ${chunk}`,
+      projectKey, ...(buildId ? [buildId] : []));
     if (!res.affectedRows || res.affectedRows < chunk) return;
   }
 }
