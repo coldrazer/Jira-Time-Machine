@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { buildTimeline, changesOn, compareSprints, dayKey, finishedAt, projectOnDay, sprintReport, sprintStory, whatIf, whatIfSummary } from '../src/engine';
 import { buildSample } from '../src/engine/sample';
 import { packTimeline } from '../src/engine/pack';
+import { illustratedBanner } from './banner';
 
 const OUT = join(__dirname, '..', 'docs', 'figures');
 const FONT = "Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
@@ -289,7 +290,8 @@ function payload() {
 </svg>`;
 }
 
-save('banner', banner(), 1280);
+save('banner', illustratedBanner(), 1280);
+save('banner-activity', banner(), 1280);
 save('payload-size', payload(), 960);
 save('agent-answers', agent(), 960);
 save('activity', activity(), 960);
