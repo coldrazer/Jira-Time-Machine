@@ -73,11 +73,18 @@ export const EVENT_COLUMNS = [
   'field', 'field_id', 'from_val', 'from_str', 'to_val', 'to_str', 'author',
 ];
 
+// Bulk histories can use Unix seconds or milliseconds. Single-issue results usually use ISO dates.
+function historyTime(created: ChangeHistory['created']): number {
+  if (typeof created === 'string' && !/^\d+(?:\.\d+)?$/.test(created.trim())) return Date.parse(created);
+  const n = Number(created);
+  return new Date(n < 1e11 ? n * 1000 : n).getTime();
+}
+
 /** One row per changed field. Items inside one history entry share its timestamp and apply together. */
 export function historiesToRows(projectKey: string, issueKey: string, histories: ChangeHistory[], fields: FieldMap = { sprint: null, points: [] }): unknown[][] {
   const rows: unknown[][] = [];
   for (const h of histories) {
-    const at = Date.parse(h.created);
+    const at = historyTime(h.created);
     if (!Number.isFinite(at)) continue;
     h.items.forEach((item, idx) => {
       if (item.fieldId?.startsWith('customfield_') && item.fieldId !== fields.sprint &&

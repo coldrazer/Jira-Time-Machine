@@ -9,7 +9,7 @@ export default function Burndown({ report, at, ghost }: { report: SprintReport; 
   const pts = report.burndown;
   if (pts.length < 2) return null;
   const t0 = pts[0].at;
-  const t1 = pts[pts.length - 1].at;
+  const t1 = Math.max(pts[pts.length - 1].at, report.idealEnd);
   const top = Math.max(1, ...pts.map((p) => Math.max(p.scope, p.remaining)), ...(ghost?.burndown ?? []).map((p) => p.scope));
   const X = (t: number) => PAD.l + ((t - t0) / Math.max(1, t1 - t0)) * (W - PAD.l - PAD.r);
   const Y = (v: number) => PAD.t + (1 - v / top) * (H - PAD.t - PAD.b);
@@ -22,7 +22,7 @@ export default function Burndown({ report, at, ghost }: { report: SprintReport; 
       <line className="axis" x1={PAD.l} x2={W - PAD.r} y1={Y(0)} y2={Y(0)} />
       <text className="axis-label" x={PAD.l - 6} y={Y(top) + 4} textAnchor="end">{top}</text>
       <text className="axis-label" x={PAD.l - 6} y={Y(0) + 4} textAnchor="end">0</text>
-      <line className="ideal" x1={X(t0)} y1={Y(report.committed)} x2={X(t1)} y2={Y(0)} />
+      <line className="ideal" x1={X(t0)} y1={Y(report.committed)} x2={X(report.idealEnd)} y2={Y(0)} />
       <path className="scope-line" d={path(pts, 'scope')} />
       {ghost && <path className="ghost" d={path(ghost.burndown, 'remaining')} />}
       <path className="remaining" d={path(pts, 'remaining')} />

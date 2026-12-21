@@ -47,8 +47,7 @@ export function sprintStory(t: Timeline, sprint: SprintLike, now = t.end): Sprin
   const r = sprintReport(t, sprint, now);
   const pts = r.burndown;
   const t0 = pts[0]?.at ?? 0;
-  const t1 = pts.at(-1)?.at ?? t0;
-  const ideal = (at: number) => r.committed * (1 - (at - t0) / Math.max(1, t1 - t0));
+  const ideal = (at: number) => r.committed * Math.max(0, 1 - (at - t0) / Math.max(1, r.idealEnd - t0));
   const margin = Math.max(1, r.committed * 0.15);
   let offIdx = -1;
   for (let i = 0; i < pts.length; i++) {

@@ -21,7 +21,7 @@ Built for [Atlassian Codegeist 2026](https://codegeist2026.devpost.com/), in the
 | **Board on any day** | The sprint as it stood that day: every card in its column, cards that changed that day outlined, blocked cards marked with what they wait on. |
 | **Sprint health** | Burndown with an ideal line and a scope line, plus committed, added mid-sprint, completed and carried-over points. |
 | **Blockers and changes** | Which issues were waiting on an open blocker, and every change that day in plain words ("moved to In Review by Chloe Park"). |
-| **What-if** | Pick an issue and the day it could have finished. Issues that were waiting on it move earlier by the same gap, carry-over disappears where work now finishes in time, and the page compares every sprint before and after. |
+| **What-if** | Pick an issue and the day it could have finished. Compare sprint totals after moving dependent work earlier, subject to its other blockers and creation date. |
 | **Rovo agent** | Ask "when did Sprint 2 go off track?" or "what if KAN-12 had been done on Nov 19?" in Rovo. Three read-only actions answer from the replayed history and check that you can browse the project. |
 | **Sample history** | Jira's API can't backdate changelog entries, so the app can generate four sprints of a made-up team's history for a demo. It is labelled "Sample data" and generated in the current tab. |
 
@@ -82,12 +82,12 @@ flowchart LR
 - **Ingest runs in the background.** The resolver only starts a job and reports progress, so it stays inside Forge's 25-second limit. Two async consumers with 900-second budgets page every issue and every changelog, checkpoint as they go, and re-queue themselves on a rate limit or a long project.
 - **One event log is the source of truth.** Each tracked change is a row in `tm_build_event`. Inserts ignore duplicates, so retries never double count.
 - **Jira never records starting values**, so the engine works backwards: it takes each issue's current state and undoes its changes, newest first, to find the state it was created in. A test replays every sample issue forward again and checks it lands exactly on today's state.
-- **Replay happens in the browser.** The page loads the timeline once and replays with the same TypeScript engine, caching a checkpoint every seven days, so scrubbing never waits on the server.
-- **The download is packed.** Forge caps a page's response at 5 MB, so issue keys and authors are sent once and each change is a short array. That fits roughly 1.7 times as much history:
+- **Replay happens in the browser.** The page downloads and joins the timeline pages, then replays with the same TypeScript engine, caching a checkpoint every seven days, so scrubbing never waits on the server.
+- **The download is paginated.** Each response contains at most 10,000 source changes and 4,000,000 serialized UTF-8 bytes, below Forge's 5 MB limit. Each page rechecks issue visibility. If the build or visible set changes, reload to start again. The chart compares plain and packed representations of a single timeline.
 
   <img src="docs/figures/payload-size.svg" alt="Timeline download size, plain and packed, against the 5 MB limit" width="100%">
 
-- **What-if forks the log.** It moves the chosen issue's finish, follows `blocks` links to issues that started right after their blocker finished, shifts them by the same gap at their own historic pace, and drops carry-over that no longer happens.
+- **What-if forks the log.** Work that started within 36 hours of the last blocker finishing can move earlier. It keeps its observed delay after unblocking and its duration. An unresolved prerequisite prevents an advance. The simulation also respects issue creation dates and recomputes sprint carry-over.
 
 ## Install and run
 
@@ -115,7 +115,7 @@ After code changes: `npm run build:ui && forge deploy`. Use `forge tunnel` for l
 ## Develop
 
 ```bash
-npm test             # 46 unit tests: ingest, replay engine, metrics, what-if, agent answers, edge cases
+npm test             # Unit tests for ingest, replay engine, metrics, what-if, agent answers, edge cases
 npm run typecheck
 npm run figures      # redraw the README banner and charts from the sample history
 ```

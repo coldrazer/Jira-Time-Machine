@@ -1,6 +1,6 @@
 import { sprintReport, SprintLike, SprintReport } from './metrics';
-import { applyChange, categoryOf, clone, DAY_MS } from './replay';
-import type { Change, IssueSnap, Timeline } from './types';
+import { categoryOf, DAY_MS } from './replay';
+import type { Change, LinkChange, Timeline } from './types';
 
 /** A blocked issue counts as waiting on its blocker if it started within this long after the blocker finished. */
 export const GATE_WINDOW_MS = 1.5 * DAY_MS;
@@ -24,13 +24,30 @@ export function startedAt(t: Timeline, key: string, changes: Change[] = t.change
   return null;
 }
 
-function blocksAt(t: Timeline, key: string, at: number): string[] {
-  const s: IssueSnap = clone(t.baseline[key]);
-  for (const c of t.changes) {
-    if (c.at > at) break;
-    if (c.key === key && c.kind === 'link') applyChange(s, c, true);
+/** Resolve links at the original start, accepting either side of Jira's link history. */
+function dependenciesAtStart(t: Timeline, starts: Map<string, number>) {
+  const incoming = new Map<string, Map<string, number>>();
+  const add = (from: string, to: string, at: number) => {
+    if (!incoming.has(to)) incoming.set(to, new Map());
+    incoming.get(to)!.set(from, at);
+  };
+  for (const [key, snap] of Object.entries(t.baseline)) {
+    for (const to of snap.blocks) add(key, to, -Infinity);
+    for (const from of snap.blockedBy) add(from, key, -Infinity);
   }
-  return s.blocks;
+  const update = (key: string, link: LinkChange, at: number, present: boolean) => {
+    if (!link) return;
+    const [from, to] = link.rel === 'blocks' ? [key, link.other] : [link.other, key];
+    if (at > (starts.get(to) ?? -Infinity)) return;
+    if (present) add(from, to, at);
+    else incoming.get(to)?.delete(from);
+  };
+  for (const c of t.changes) {
+    if (c.kind !== 'link') continue;
+    update(c.key, c.from as LinkChange, c.at, false);
+    update(c.key, c.to as LinkChange, c.at, true);
+  }
+  return incoming;
 }
 
 export interface WhatIfEdit {
@@ -57,15 +74,20 @@ export interface WhatIfResult {
 
 /**
  * Forks the history at one decision: "what if this issue had been done at `at`?"
- * Its own workflow changes after `at` collapse onto `at`. Issues it blocked, that started right after it
- * finished, move by the same gap, keeping their own historic pace; that repeats down the chain.
+ * Dependent work retains its duration and the lag after its last prerequisite.
+ * Only work that started soon after unblocking can move.
  * Carry-over into a later sprint is dropped for any issue that now finishes before its sprint ended.
  */
 export function whatIf(t: Timeline, edit: WhatIfEdit, sprints: SprintLike[] = []): WhatIfResult {
   const changes = t.changes.map((c) => ({ ...c }));
-  const byKey = (key: string) => changes.filter((c) => c.key === key);
+  const grouped = new Map<string, Change[]>();
+  for (const c of changes) {
+    if (!grouped.has(c.key)) grouped.set(c.key, []);
+    grouped.get(c.key)!.push(c);
+  }
+  const byKey = (key: string) => grouped.get(key) ?? [];
   const moved: MovedIssue[] = [];
-  const before = new Map<string, number | null>();
+  const finishes = new Map<string, number | null>();
   const visited = new Set<string>();
 
   const origDone = finishedAt(t, edit.issue);
@@ -90,30 +112,51 @@ export function whatIf(t: Timeline, edit: WhatIfEdit, sprints: SprintLike[] = []
       else if (c.at > origDone) c.at += edit.at - origDone;
     }
   }
-  before.set(edit.issue, origDone);
+  finishes.set(edit.issue, origDone);
   visited.add(edit.issue);
   moved.push({ key: edit.issue, before: origDone, after: edit.at, reason: 'edited' });
 
-  // Walk the blocking chain breadth first.
-  const queue: Array<{ key: string; oldDone: number; newDone: number }> = origDone === null ? [] : [{ key: edit.issue, oldDone: origDone, newDone: edit.at }];
-  while (queue.length) {
-    const { key, oldDone, newDone } = queue.shift()!;
-    const delta = oldDone - newDone;
-    if (delta === 0) continue;
-    for (const b of blocksAt(t, key, oldDone)) {
-      if (visited.has(b)) continue;
-      const start = startedAt(t, b);
-      if (start === null || start < oldDone || start - oldDone > GATE_WINDOW_MS) continue; // not actually waiting
-      visited.add(b);
-      const bDone = finishedAt(t, b);
-      for (const c of byKey(b)) {
-        if (workflow(c) && c.at >= start) c.at = Math.max(c.at - delta, newDone + 1, t.issues[b].createdAt);
+  // The original start order puts completed prerequisites before their dependents.
+  // Consult every predecessor, including projected finishes from converging branches.
+  const starts = new Map<string, number>();
+  for (const key of Object.keys(t.issues)) {
+    if (key === edit.issue) continue;
+    const start = startedAt(t, key, byKey(key));
+    if (start !== null) starts.set(key, start);
+    finishes.set(key, finishedAt(t, key, byKey(key)));
+  }
+  const incoming = dependenciesAtStart(t, starts);
+  const projected = new Map([[edit.issue, edit.at]]);
+  for (const [key, start] of [...starts].sort((a, b) => a[1] - b[1])) {
+    const deps = incoming.get(key);
+    if (!deps?.size) continue;
+    let previous = -Infinity;
+    let earliest = -Infinity;
+    let reason = '';
+    for (const [parent, linkedAt] of deps) {
+      const done = finishes.get(parent);
+      // Incomplete, overlapping or cyclic work is not evidence of a movable wait.
+      if (done == null || done > start || linkedAt > done) {
+        earliest = Infinity;
+        break;
       }
-      const bNew = finishedAt(t, b, [...changes].sort((x, y) => x.at - y.at || x.seq - y.seq));
-      before.set(b, bDone);
-      moved.push({ key: b, before: bDone, after: bNew, reason: `waited on ${key}` });
-      if (bDone !== null && bNew !== null) queue.push({ key: b, oldDone: bDone, newDone: bNew });
+      if (done > previous) {
+        previous = done;
+        reason = parent;
+      }
+      earliest = Math.max(earliest, projected.get(parent) ?? done, linkedAt);
     }
+    if (start - previous > GATE_WINDOW_MS || earliest >= previous) continue;
+    const delta = Math.min(previous - earliest, start - t.issues[key].createdAt);
+    if (delta <= 0) continue;
+    for (const c of byKey(key)) {
+      if (workflow(c) && c.at >= start) c.at -= delta;
+    }
+    const before = finishes.get(key) ?? null;
+    const after = before === null ? null : before - delta;
+    if (after !== null) projected.set(key, after);
+    visited.add(key);
+    moved.push({ key, before, after, reason: `waited on ${reason}` });
   }
 
   changes.sort((a, b) => a.at - b.at || a.seq - b.seq);

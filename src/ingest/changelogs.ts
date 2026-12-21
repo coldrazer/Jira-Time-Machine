@@ -1,7 +1,7 @@
 import type { AsyncEvent } from '@forge/events';
 import { exec, insertIgnoringDuplicates } from '../db/sql';
 import { ensureSchema } from '../db/schema';
-import { bulkFetchChangelogs, ChangeHistory, getIssueChangelog, JiraError, RateLimited } from '../jira';
+import { bulkFetchChangelogs, getIssueChangelog, JiraError, RateLimited } from '../jira';
 import { completeIfDone, failJob, getJob, isCurrent } from '../job';
 import { ChangelogsEvent, changelogsQueue, MAX_DELAY_S, WORK_BUDGET_MS } from '../queues';
 import { EVENT_COLUMNS, historiesToRows } from './normalize';
@@ -56,26 +56,29 @@ export async function ingestChangelogs(event: AsyncEvent<ChangelogsEvent>): Prom
       }
     }
 
-    const remaining = [...keys];
-    while (remaining.length) {
+    body.mode = 'single';
+    body.ids = [];
+    body.token = null;
+    while (body.keys.length) {
       if (overBudget()) {
-        await changelogsQueue.push({ body: { ...body, mode: 'single', keys: remaining, ids: [], token: null } });
+        await changelogsQueue.push({ body });
         return;
       }
-      const key = remaining[0];
-      const histories: ChangeHistory[] = [];
-      for (let startAt = 0; ; ) {
-        const page = await getIssueChangelog(key, startAt);
-        histories.push(...page.values);
-        startAt += page.values.length;
-        if (page.isLast !== false || page.values.length === 0) break;
+      const key = body.keys[0];
+      const startAt: number = body.startAt ?? 0;
+      const page = await getIssueChangelog(key, startAt);
+      const rows = historiesToRows(projectKey, key, page.values, fields);
+      await insertIgnoringDuplicates('tm_build_event', EVENT_COLUMNS, rows, jobId);
+      // Count histories, including those filtered out of the event log.
+      const next = startAt + page.values.length;
+      if (page.isLast === false || (page.isLast == null && next < (page.total ?? next))) {
+        if (!page.values.length) throw new Error('Jira returned an empty non-final changelog page.');
+        body.startAt = next;
+        continue;
       }
-      await insertIgnoringDuplicates('tm_build_event', EVENT_COLUMNS, historiesToRows(projectKey, key, histories, fields), jobId);
       await markDone(projectKey, jobId, [key]);
-      remaining.shift();
-      body.mode = 'single';
-      body.keys = remaining;
-      body.ids = [];
+      body.keys = body.keys.slice(1);
+      body.startAt = 0;
     }
     await completeIfDone(projectKey, jobId);
   } catch (err) {

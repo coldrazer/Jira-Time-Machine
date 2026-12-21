@@ -89,7 +89,7 @@ export const getSprints = (boardId: number, startAt: number) =>
 
 export interface ChangeHistory {
   id: string;
-  created: string;
+  created: string | number;
   author?: { displayName?: string; accountId?: string };
   items: Array<{
     field: string;

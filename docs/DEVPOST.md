@@ -16,7 +16,7 @@ Every Jira project keeps a precise record of what happened: the changelog on eve
 
 Time Machine adds a page to every Jira project. Press Build history once and it reads every issue and changelog. Then you can drag through the project one day at a time: the board for the sprint as it stood that day, the burndown with a playhead, who was waiting on which blocker, and every change that day in plain words.
 
-Pick an issue and the day it could have finished, and Time Machine forks the history. Issues that were waiting on it move earlier by the same gap, carry-over disappears where work now finishes in time, and every sprint's totals are compared before and after. A Rovo agent answers questions like "when did Sprint 2 go off track, and why?" from the same replay.
+Pick an issue and the day it could have finished, and Time Machine forks the history. The simulation checks each issue’s other blockers, preserves its work duration and compares sprint totals before and after the change. A Rovo agent answers questions like "when did Sprint 2 go off track, and why?" from the same replay.
 
 ## How we built it
 

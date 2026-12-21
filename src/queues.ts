@@ -16,6 +16,8 @@ export interface ChangelogsEvent extends Record<string, unknown> {
   ids: string[];
   mode?: 'bulk' | 'single';
   token?: string | null;
+  /** Next unread offset for keys[0] in single-issue mode. */
+  startAt?: number;
 }
 
 export const issuesQueue = new Queue<IssuesEvent>({ key: 'ingest-issues' });

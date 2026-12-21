@@ -17,6 +17,8 @@ export interface SprintReport {
   removed: number;
   completed: number;
   carriedOver: number;
+  /** Planned finish for the ideal line, independent of the last observed data point. */
+  idealEnd: number;
   /** Remaining points at the end of each day, from the sprint's start to its end (or `now`). */
   burndown: Array<{ at: number; remaining: number; scope: number }>;
 }
@@ -59,7 +61,8 @@ export function sprintReport(t: Timeline, sprint: SprintLike, now = t.end): Spri
     });
     if (at >= end) break;
   }
-  return { id: sprint.id, name: sprint.name, committed, added, removed, completed, carriedOver, burndown };
+  const idealEnd = sprint.endAt ?? sprint.completeAt ?? end;
+  return { id: sprint.id, name: sprint.name, committed, added, removed, completed, carriedOver, idealEnd, burndown };
 }
 
 /** The sprint whose window contains `at`, else the most recent one that started before it. */

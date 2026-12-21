@@ -1,6 +1,6 @@
 import { invoke } from '@forge/bridge';
 import type { Timeline } from '../../../src/engine';
-import { PackedTimeline, unpackTimeline } from '../../../src/engine/pack';
+import { downloadTimeline, type TimelinePage } from '../../../src/engine/download';
 
 export type Phase = 'idle' | 'discovering' | 'changelogs' | 'ready' | 'failed';
 
@@ -37,6 +37,5 @@ async function call<T>(key: string, payload?: Record<string, unknown>): Promise<
 export const getStatus = () => call<Status>('getStatus');
 export const startBuild = () => call<Status>('startBuild');
 export async function getTimeline(): Promise<TimelinePayload> {
-  const raw = await call<Omit<TimelinePayload, 'timeline'> & { timeline: PackedTimeline }>('getTimeline');
-  return { ...raw, timeline: unpackTimeline(raw.timeline) };
+  return downloadTimeline(cursor => call<TimelinePage>('getTimeline', cursor ? { cursor } : {}));
 }

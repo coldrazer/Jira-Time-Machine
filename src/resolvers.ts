@@ -2,8 +2,7 @@ import Resolver from '@forge/resolver';
 import { ensureSchema } from './db/schema';
 import { getJob, failJob, startJob } from './job';
 import { issuesQueue } from './queues';
-import { loadTimeline } from './store';
-import { packTimeline } from './engine/pack';
+import { timelinePage } from './store';
 
 import { requireProject } from './access';
 import { randomUUID } from 'node:crypto';
@@ -52,16 +51,12 @@ resolver.define('startBuild', async ({ context }) => {
   return status(projectKey);
 });
 
-/**
- * Everything the page needs to replay history in the browser: issue facts, each issue's starting state,
- * and the ordered changes. Scrubbing then never waits on the server.
- */
-resolver.define('getTimeline', async ({ context }) => {
+// Each page rechecks both project access and the visible issues for this viewer.
+resolver.define('getTimeline', async ({ context, payload }) => {
   await ensureSchema();
   const projectKey = projectKeyOf(context);
   await requireProject(projectKey);
-  const { timeline, sprints, source } = await loadTimeline(projectKey);
-  return { projectKey, source, sprints, timeline: packTimeline(timeline) };
+  return timelinePage(projectKey, payload?.cursor);
 });
 
 export const resolverHandler = resolver.getDefinitions();

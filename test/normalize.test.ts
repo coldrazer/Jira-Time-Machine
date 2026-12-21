@@ -109,3 +109,12 @@ it('discards unrelated fields before storage and keeps original change indices',
   expect(rows.map(row => row[0])).toEqual(['3:2']);
   expect(JSON.stringify(rows)).not.toContain('private');
 });
+
+it.each([1492070429, 1492070429000, '1492070429', '1492070429000', '2017-04-13T08:00:29Z'])(
+  'normalizes Jira timestamp %s to milliseconds', (created) => {
+    const rows = historiesToRows('TM', 'TM-1', [{
+      id: '1', created, items: [{ field: 'status', toString: 'Done' }],
+    }]);
+    expect(rows.map(row => row[3])).toEqual([1492070429000]);
+  },
+);

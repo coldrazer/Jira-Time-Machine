@@ -74,6 +74,12 @@ export function buildTimeline(issueList: IssueMeta[], raw: RawEvent[], fields: F
   }
   const changes = parseChanges(raw, fields, new Set(Object.keys(issues)));
 
+  return assembleTimeline(issues, changes, categories);
+}
+
+/** Derive one baseline only after all ordered changes have arrived. */
+export function assembleTimeline(issues: Timeline['issues'], changes: Change[], categories: Timeline['categories']): Timeline {
+  const issueList = Object.values(issues);
   const baseline: Record<string, IssueSnap> = {};
   for (const i of issueList) {
     const { statusCategory: _ignored, ...snap } = i.current;
