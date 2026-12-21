@@ -84,6 +84,10 @@ const MIGRATIONS: Array<[string, string]> = [
       INDEX idx_scenario_project (project_key)
     )`,
   ],
+  [
+    'v007_tm_job_source',
+    `ALTER TABLE tm_job ADD COLUMN source VARCHAR(16) NOT NULL DEFAULT 'jira'`,
+  ],
 ];
 
 // The runner is a module-level singleton, so enqueue exactly once per runtime.

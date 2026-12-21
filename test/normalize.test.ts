@@ -69,7 +69,7 @@ describe('historiesToRows', () => {
           { field: 'assignee', fieldId: 'assignee', from: null, fromString: null, to: 'abc', toString: 'Ana' },
         ],
       },
-      { id: '10501', created: 'not a date', items: [{ field: 'status' }] },
+      { id: '10501', created: 'not a date', items: [{ field: 'status', toString: null }] },
     ]);
     expect(rows).toHaveLength(2);
     expect(rows[0].slice(0, 7)).toEqual(['10500:0', 'TM', 'TM-1', Date.parse('2026-11-03T09:15:00Z'), 10500, 0, 'status']);

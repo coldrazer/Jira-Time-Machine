@@ -11,6 +11,7 @@ export interface JobRow {
   started_at: number;
   updated_at: number;
   error: string | null;
+  source?: string;
 }
 
 export async function getJob(projectKey: string): Promise<JobRow | null> {
@@ -24,15 +25,28 @@ export async function isCurrent(projectKey: string, jobId: string): Promise<bool
   return !!job && job.job_id === jobId && job.phase !== 'failed';
 }
 
-export async function startJob(projectKey: string, jobId: string): Promise<void> {
+export async function startJob(
+  projectKey: string,
+  jobId: string,
+  opts: { phase?: Phase; source?: 'jira' | 'sample'; fieldsJson?: string | null } = {},
+): Promise<void> {
   const now = Date.now();
+  const phase = opts.phase ?? 'discovering';
+  const source = opts.source ?? 'jira';
+  const fields = opts.fieldsJson ?? null;
   await exec(
-    `INSERT INTO tm_job (project_key, job_id, phase, discovery_done, fields_json, started_at, updated_at, error)
-     VALUES (?, ?, 'discovering', 0, NULL, ?, ?, NULL)
-     ON DUPLICATE KEY UPDATE job_id = VALUES(job_id), phase = 'discovering', discovery_done = 0,
-       fields_json = NULL, started_at = VALUES(started_at), updated_at = VALUES(updated_at), error = NULL`,
-    projectKey, jobId, now, now,
+    `INSERT INTO tm_job (project_key, job_id, phase, discovery_done, fields_json, started_at, updated_at, error, source)
+     VALUES (?, ?, ?, 0, ?, ?, ?, NULL, ?)
+     ON DUPLICATE KEY UPDATE job_id = VALUES(job_id), phase = VALUES(phase), discovery_done = 0,
+       fields_json = VALUES(fields_json), started_at = VALUES(started_at), updated_at = VALUES(updated_at),
+       error = NULL, source = VALUES(source)`,
+    projectKey, jobId, phase, fields, now, now, source,
   );
+}
+
+export async function markReady(projectKey: string, jobId: string): Promise<void> {
+  await exec(`UPDATE tm_job SET phase = 'ready', discovery_done = 1, updated_at = ? WHERE project_key = ? AND job_id = ?`,
+    Date.now(), projectKey, jobId);
 }
 
 export async function setFields(projectKey: string, jobId: string, fieldsJson: string): Promise<void> {
