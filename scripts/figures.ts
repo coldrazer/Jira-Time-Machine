@@ -7,6 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildTimeline, changesOn, compareSprints, dayKey, finishedAt, projectOnDay, sprintReport, sprintStory, whatIf, whatIfSummary } from '../src/engine';
 import { buildSample } from '../src/engine/sample';
+import { packTimeline } from '../src/engine/pack';
 
 const OUT = join(__dirname, '..', 'docs', 'figures');
 const FONT = "Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
@@ -240,7 +241,56 @@ function agent() {
 </svg>`;
 }
 
+/* ---------- Figure 5: the page's download size against Forge's 5 MB front-end limit. ---------- */
+function payload() {
+  const W = 960, H = 340;
+  const copies = [1, 8, 16, 32, 48, 64, 96, 128];
+  const rows = copies.map((n) => {
+    const issues = [], events = [];
+    for (let i = 0; i < n; i++) {
+      const s = buildSample(`P${i}X`);
+      issues.push(...s.issues);
+      events.push(...s.events);
+    }
+    const tl = buildTimeline(issues, events, sample.fields);
+    return { n, changes: tl.changes.length, plain: JSON.stringify(tl).length / 1e6, packed: JSON.stringify(packTimeline(tl)).length / 1e6 };
+  });
+  const maxX = rows.at(-1)!.changes, maxY = Math.max(6, ...rows.map((r) => r.plain));
+  const x0 = 70, x1 = W - 200, y0 = 80, yb = H - 56;
+  const X = (v: number) => x0 + (v / maxX) * (x1 - x0);
+  const Y = (v: number) => yb - (v / maxY) * (yb - y0);
+  const line = (k: 'plain' | 'packed') => rows.map((r, i) => `${i ? 'L' : 'M'}${X(r.changes).toFixed(1)} ${Y(r[k]).toFixed(1)}`).join('');
+  const limitAt = (k: 'plain' | 'packed') => {
+    for (let i = 1; i < rows.length; i++) if (rows[i][k] > 5) {
+      const a = rows[i - 1], b = rows[i];
+      return Math.round(a.changes + ((5 - a[k]) / (b[k] - a[k])) * (b.changes - a.changes));
+    }
+    return null;
+  };
+  const plainLimit = limitAt('plain');
+  const packedLimit = limitAt('packed');
+  const per = rows.at(-1)!;
+  const xt = [0, 5000, 10000, 15000, 20000, 25000].filter((v) => v <= maxX);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}">
+  <rect width="${W}" height="${H}" fill="#FFFFFF"/>
+  <text x="24" y="30" font-size="17" font-weight="600" fill="${C.ink}">The packed timeline carries about ${(per.plain / per.packed).toFixed(1)} times as many changes under Forge's 5 MB limit</text>
+  <text x="24" y="52" font-size="13" fill="${C.muted}">Download size of the replay timeline by number of changes, measured on copies of the sample project.${plainLimit ? ` Unpacked hits 5 MB near ${plainLimit.toLocaleString()} changes.` : ''}</text>
+  ${[0, 1, 2, 3, 4, 5, 6].filter((v) => v <= maxY).map((v) => `<line x1="${x0}" x2="${x1}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${C.grid}"/><text x="${x0 - 8}" y="${(Y(v) + 4).toFixed(1)}" font-size="11" fill="${C.faint}" text-anchor="end">${v} MB</text>`).join('')}
+  <line x1="${x0}" x2="${x1}" y1="${Y(5).toFixed(1)}" y2="${Y(5).toFixed(1)}" stroke="#C9372C" stroke-dasharray="5 4"/>
+  <text x="${x0 + 6}" y="${(Y(5) - 6).toFixed(1)}" font-size="12" fill="#C9372C">Forge front-end response limit</text>
+  ${xt.map((v) => `<text x="${X(v).toFixed(1)}" y="${yb + 20}" font-size="12" fill="${C.faint}" text-anchor="middle">${v.toLocaleString()}</text>`).join('')}
+  <text x="${(x0 + x1) / 2}" y="${yb + 40}" font-size="12" fill="${C.muted}" text-anchor="middle">changes in the project's history</text>
+  <path d="${line('plain')}" fill="none" stroke="${C.faint}" stroke-width="2.5"/>
+  <path d="${line('packed')}" fill="none" stroke="${C.blue}" stroke-width="2.5"/>
+  <g font-size="13">
+    <line x1="${x1 + 24}" x2="${x1 + 52}" y1="${y0 + 8}" y2="${y0 + 8}" stroke="${C.faint}" stroke-width="2.5"/><text x="${x1 + 60}" y="${y0 + 12}" fill="${C.ink}">Plain JSON</text>
+    <line x1="${x1 + 24}" x2="${x1 + 52}" y1="${y0 + 32}" y2="${y0 + 32}" stroke="${C.blue}" stroke-width="2.5"/><text x="${x1 + 60}" y="${y0 + 36}" fill="${C.ink}">Packed${packedLimit ? '' : ', under 5 MB'}</text>
+  </g>
+</svg>`;
+}
+
 save('banner', banner(), 1280);
+save('payload-size', payload(), 960);
 save('agent-answers', agent(), 960);
 save('activity', activity(), 960);
 save('burndown-what-if', burndown(), 960);

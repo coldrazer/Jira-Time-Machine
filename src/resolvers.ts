@@ -3,6 +3,7 @@ import { ensureSchema } from './db/schema';
 import { getJob, getProgress, startJob } from './job';
 import { issuesQueue } from './queues';
 import { loadSampleInto, loadTimeline } from './store';
+import { packTimeline } from './engine/pack';
 
 const resolver = new Resolver();
 
@@ -53,9 +54,12 @@ resolver.define('loadSample', async ({ context }) => {
  * and the ordered changes. Scrubbing then never waits on the server.
  */
 resolver.define('getTimeline', async ({ context }) => {
+  await ensureSchema();
   const projectKey = projectKeyOf(context);
+  const job = await getJob(projectKey);
+  if (job?.phase !== 'ready') throw new Error('History is not built yet. Press Build history first.');
   const { timeline, sprints, source } = await loadTimeline(projectKey);
-  return { projectKey, source, sprints, timeline };
+  return { projectKey, source, sprints, timeline: packTimeline(timeline) };
 });
 
 export const resolverHandler = resolver.getDefinitions();

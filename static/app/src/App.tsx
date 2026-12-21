@@ -128,6 +128,11 @@ export default function App() {
       )}
 
       {ready && !timeline && working === 'timeline' && <p className="muted">Loading the timeline…</p>}
+      {ready && !timeline && !working && error && (
+        <section className="card empty">
+          <p>The timeline didn't load. Press Rebuild history, or reload the page to try again.</p>
+        </section>
+      )}
       {ready && timeline && <TimeMachine data={timeline} />}
     </main>
   );

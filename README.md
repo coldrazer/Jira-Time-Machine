@@ -75,6 +75,10 @@ flowchart LR
 - **One event log is the source of truth.** Every field change is a row in `tm_event`. Inserts ignore duplicates, so retries never double count.
 - **Jira never records starting values**, so the engine works backwards: it takes each issue's current state and undoes its changes, newest first, to find the state it was created in. A test replays every sample issue forward again and checks it lands exactly on today's state.
 - **Replay happens in the browser.** The page loads the timeline once and replays with the same TypeScript engine, caching a checkpoint every seven days, so scrubbing never waits on the server.
+- **The download is packed.** Forge caps a page's response at 5 MB, so issue keys and authors are sent once and each change is a short array. That fits roughly 1.7 times as much history:
+
+  <img src="docs/figures/payload-size.svg" alt="Timeline download size, plain and packed, against the 5 MB limit" width="100%">
+
 - **What-if forks the log.** It moves the chosen issue's finish, follows `blocks` links to issues that started right after their blocker finished, shifts them by the same gap at their own historic pace, and drops carry-over that no longer happens.
 
 ## Install and run
@@ -103,7 +107,7 @@ After code changes: `npm run build:ui && forge deploy`. Use `forge tunnel` for l
 ## Develop
 
 ```bash
-npm test             # 40 unit tests: ingest, replay engine, metrics, what-if, agent answers
+npm test             # 46 unit tests: ingest, replay engine, metrics, what-if, agent answers, edge cases
 npm run typecheck
 npm run figures      # redraw the README banner and charts from the sample history
 ```
@@ -130,7 +134,8 @@ docs/            build plan and figures
 | 6 | Timeline page | Done |
 | 7 | What-if replays | Done |
 | 8 | Rovo agent with three actions | Done |
-| 9 to 10 | Hardening, demo and submission | Planned |
+| 9 | Hardening: packed timeline, edge-case tests, error states | Done |
+| 10 | Demo script and Devpost draft | In progress |
 
 The full plan is in [docs/PLAN.md](docs/PLAN.md).
 
