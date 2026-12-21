@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <rect width="960" height="380" fill="#FFFFFF"/>
+  <text x="24" y="30" font-size="17" font-weight="600" fill="#172B4D">If the token blocker had closed on Nov 19, Sprint 2 would end with 14 points open, not 17</text>
+  <text x="24" y="52" font-size="13" fill="#5E6C84">Sprint 2 burndown, story points. The blocker really closed on Nov 24; two issues waiting on it move earlier by the same gap.</text>
+  <line x1="64" x2="760" y1="324.0" y2="324.0" stroke="#DFE1E6"/><text x="56" y="328.0" font-size="11" fill="#8993A4" text-anchor="end">0</text><line x1="64" x2="760" y1="277.8" y2="277.8" stroke="#DFE1E6"/><text x="56" y="281.8" font-size="11" fill="#8993A4" text-anchor="end">10</text><line x1="64" x2="760" y1="231.7" y2="231.7" stroke="#DFE1E6"/><text x="56" y="235.7" font-size="11" fill="#8993A4" text-anchor="end">20</text><line x1="64" x2="760" y1="185.5" y2="185.5" stroke="#DFE1E6"/><text x="56" y="189.5" font-size="11" fill="#8993A4" text-anchor="end">30</text><line x1="64" x2="760" y1="139.4" y2="139.4" stroke="#DFE1E6"/><text x="56" y="143.4" font-size="11" fill="#8993A4" text-anchor="end">40</text><line x1="64" x2="760" y1="93.2" y2="93.2" stroke="#DFE1E6"/><text x="56" y="97.2" font-size="11" fill="#8993A4" text-anchor="end">50</text>
+  <path d="M64.0 157.8L125.1 157.8L186.1 148.6L247.2 148.6L308.2 148.6L369.3 84.0L430.3 84.0L491.4 84.0L552.4 84.0L613.5 84.0L674.5 84.0L735.6 84.0L760.0 84.0" fill="none" stroke="#8993A4" stroke-width="1.5"/>
+  <line x1="64" y1="157.84615384615387" x2="760" y2="324" stroke="#8993A4" stroke-dasharray="4 4"/>
+  <path d="M64.0 157.8L125.1 157.8L186.1 148.6L247.2 171.7L308.2 194.8L369.3 144.0L430.3 144.0L491.4 167.1L552.4 190.2L613.5 213.2L674.5 222.5L735.6 245.5L760.0 245.5" fill="none" stroke="#0C66E4" stroke-width="2.5"/>
+  <path d="M64.0 157.8L125.1 157.8L186.1 148.6L247.2 171.7L308.2 217.8L369.3 167.1L430.3 190.2L491.4 213.2L552.4 236.3L613.5 236.3L674.5 259.4L735.6 259.4L760.0 259.4" fill="none" stroke="#6E5DC6" stroke-width="2.5" stroke-dasharray="6 4"/>
+  <line x1="247.2" x2="247.2" y1="84" y2="324" stroke="#6E5DC6" stroke-opacity="0.35"/>
+  <line x1="326.5" x2="326.5" y1="84" y2="324" stroke="#8993A4" stroke-opacity="0.5"/>
+  <text x="399.7" y="106.0" font-size="12" fill="#5E6C84">14 points added mid-sprint</text>
+  <text x="241.2" y="106.0" font-size="12" fill="#6E5DC6" text-anchor="end">what-if: blocker done</text>
+  <text x="64.0" y="344" font-size="12" fill="#8993A4" text-anchor="middle">Nov 16</text><text x="412.0" y="344" font-size="12" fill="#8993A4" text-anchor="middle">Nov 22</text><text x="760.0" y="344" font-size="12" fill="#8993A4" text-anchor="middle">Nov 27</text>
+  <g font-size="13">
+    <line x1="784" x2="812" y1="92" y2="92" stroke="#0C66E4" stroke-width="2.5"/><text x="820" y="96" fill="#172B4D">What happened</text>
+    <line x1="784" x2="812" y1="116" y2="116" stroke="#6E5DC6" stroke-width="2.5" stroke-dasharray="6 4"/><text x="820" y="120" fill="#172B4D">What if</text>
+    <line x1="784" x2="812" y1="140" y2="140" stroke="#8993A4" stroke-width="1.5"/><text x="820" y="144" fill="#172B4D">Sprint scope</text>
+    <line x1="784" x2="812" y1="164" y2="164" stroke="#8993A4" stroke-dasharray="4 4"/><text x="820" y="168" fill="#172B4D">Ideal line</text>
+  </g>
+</svg>

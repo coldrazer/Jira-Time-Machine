@@ -1,37 +1,76 @@
-# Jira Time Machine
+<p align="center">
+  <img src="docs/figures/banner.svg" alt="Jira Time Machine: replay any Jira project day by day, then ask what if" width="100%">
+</p>
 
-A Forge app for Jira that rebuilds a project's history from its issue changelogs, so you can scrub through it day by day and ask "what if this blocker had closed a week earlier?". Built for Atlassian Codegeist 2026.
+<p align="center">
+  <a href="https://github.com/coldrazer/Jira-Time-Machine/actions/workflows/ci.yml"><img src="https://github.com/coldrazer/Jira-Time-Machine/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Atlassian-Forge-0C66E4" alt="Atlassian Forge">
+  <img src="https://img.shields.io/badge/Codegeist-2026-6E5DC6" alt="Codegeist 2026">
+  <img src="https://img.shields.io/badge/license-Apache--2.0-44546F" alt="Apache 2.0 license">
+</p>
 
-## Status
+**Jira Time Machine** is a Forge app for Jira Cloud. It rebuilds a project's whole history from its issue changelogs, so you can drag through it one day at a time and watch the board, the burndown and the blockers change. Then you can change one moment, for example "what if this blocker had closed five days earlier?", and see which issues move and how every sprint's totals change.
 
-| Phase | What | State |
-| --- | --- | --- |
-| 1 | Forge scaffold, project page, Forge SQL schema | Done |
-| 2 | Issue and sprint discovery | Done |
-| 3 | Changelog ingest (bulk fetch with per-issue fallback) | Done |
-| 4 | Replay engine and sample history | Done |
-| 5 | Sprint metrics, blockers, cycle times | Done |
-| 6 | Timeline UI: scrubber, board, burndown, day feed | Done |
-| 7 | What-if replays through the blocker chain | Done |
-| 8 to 10 | Rovo agent, hardening, docs | Planned |
+Built for [Atlassian Codegeist 2026](https://codegeist2026.devpost.com/), in the Apps for Software Teams category.
 
-The full plan is in [docs/PLAN.md](docs/PLAN.md).
+## What it does
+
+| | |
+| --- | --- |
+| **Replay** | A date readout and a scrubber with one bar per day, sized by how much changed. Drag it, use the arrow keys, or press Play. |
+| **Board on any day** | The sprint as it stood that day: every card in its column, cards that changed that day outlined, blocked cards marked with what they wait on. |
+| **Sprint health** | Burndown with an ideal line and a scope line, plus committed, added mid-sprint, completed and carried-over points. |
+| **Blockers and changes** | Which issues were waiting on an open blocker, and every change that day in plain words ("moved to In Review by Chloe Park"). |
+| **What-if** | Pick an issue and the day it could have finished. Issues that were waiting on it move earlier by the same gap, carry-over disappears where work now finishes in time, and the page compares every sprint before and after. |
+| **Sample history** | Jira's API can't backdate changelog entries, so the app can generate four sprints of a made-up team's history for a demo. It is labelled "Sample data" and stored only in the app. |
+
+## The what-if, in figures
+
+All figures below are drawn by `npm run figures` from the built-in sample history, with the same engine the app runs. They are charts, not screenshots of the app.
+
+<p align="center"><img src="docs/figures/activity.svg" alt="Changes per day across four sprints" width="100%"></p>
+
+In the sample project, one API token issue blocked three others for a week. Closing it five days earlier changes Sprint 2 like this:
+
+<p align="center"><img src="docs/figures/burndown-what-if.svg" alt="Sprint 2 burndown, real and what-if" width="100%"></p>
+
+<p align="center"><img src="docs/figures/sprints-what-if.svg" alt="Completed points per sprint, real and what-if" width="100%"></p>
+
+Sprint 3 drops by the same 3 points: in the what-if, that work is no longer carried over into it.
 
 ## How it works
 
-- **Project page** (`jira:projectPage`, Custom UI in `static/app`): a "Build history" button and live progress.
-- **Resolver** (`src/resolvers.ts`): starts a build and reports progress. It never pages Jira itself, so it stays inside the 25 s resolver limit.
-- **`ingest-issues` consumer** (`src/ingest/issues.ts`, 900 s): finds the sprint and story point fields, loads every scrum board's sprints, pages every issue with `/rest/api/3/search/jql`, stores each issue's current state, and queues changelog work in 50-issue batches.
-- **`ingest-changelogs` consumer** (`src/ingest/changelogs.ts`, 900 s): reads changelogs with `POST /rest/api/3/changelog/bulkfetch`, falls back to `GET /rest/api/3/issue/{key}/changelog` if the bulk endpoint refuses, and writes one row per changed field.
-- **Forge SQL** (`src/db/schema.ts`): `tm_event` is the append-only source of truth; `tm_issue`, `tm_sprint`, `tm_snapshot`, `tm_job` and `tm_scenario` are derived. Inserts ignore duplicates, so retries and re-queued batches are safe.
-- **Replay engine** (`src/engine`, plain TypeScript): works back from each issue's current state to its state at creation, then replays forward to any moment. The page loads the timeline once and replays in the browser, so scrubbing is instant.
-- **Page**: a date readout, a scrubber with one bar per day sized by how much changed, sprint bands, a board for the sprint at that date, the sprint's burndown with a playhead, open blockers, and the day's changes. Arrow keys move a day at a time; Play steps through the days.
-- **What-if** (`src/engine/whatif.ts`): pick an issue and the day it could have finished. Its later workflow moves collapse onto that day; each issue it blocked that started right after it finished moves earlier by the same gap, down the chain; carry-over into the next sprint is dropped where an issue now finishes in time. The page shows which issues move, the sprint totals before and after, and lets you scrub the what-if history with the real burndown as a dashed line.
-- Rate limits (HTTP 429) re-queue the same work with Jira's `Retry-After` delay. Work that nears the time budget re-queues itself with a cursor.
+```mermaid
+flowchart LR
+  Jira[(Jira Cloud<br/>search, changelogs, sprints)]
+  subgraph Forge
+    Resolver[Resolver<br/>25 s, reads only]
+    Issues[ingest-issues consumer<br/>900 s]
+    Logs[ingest-changelogs consumer<br/>900 s]
+    SQL[(Forge SQL<br/>event log)]
+  end
+  Page[Project page<br/>Custom UI + replay engine]
 
-## Set up and deploy
+  Page -- Build history --> Resolver
+  Resolver -- queue job --> Issues
+  Issues -- pages issues --> Jira
+  Issues -- 50-issue batches --> Logs
+  Logs -- changelogs --> Jira
+  Issues --> SQL
+  Logs --> SQL
+  Resolver -- timeline --> Page
+  SQL --> Resolver
+```
 
-You need Node 22, the Forge CLI and a Jira Cloud site where you are an admin.
+- **Ingest runs in the background.** The resolver only starts a job and reports progress, so it stays inside Forge's 25-second limit. Two async consumers with 900-second budgets page every issue and every changelog, checkpoint as they go, and re-queue themselves on a rate limit or a long project.
+- **One event log is the source of truth.** Every field change is a row in `tm_event`. Inserts ignore duplicates, so retries never double count.
+- **Jira never records starting values**, so the engine works backwards: it takes each issue's current state and undoes its changes, newest first, to find the state it was created in. A test replays every sample issue forward again and checks it lands exactly on today's state.
+- **Replay happens in the browser.** The page loads the timeline once and replays with the same TypeScript engine, caching a checkpoint every seven days, so scrubbing never waits on the server.
+- **What-if forks the log.** It moves the chosen issue's finish, follows `blocks` links to issues that started right after their blocker finished, shifts them by the same gap at their own historic pace, and drops carry-over that no longer happens.
+
+## Install and run
+
+You need Node 22, the [Forge CLI](https://developer.atlassian.com/platform/forge/getting-started/) and a Jira Cloud site where you are an admin.
 
 ```bash
 npm install -g @forge/cli
@@ -48,15 +87,43 @@ forge deploy
 forge install --product jira --site YOUR-SITE.atlassian.net
 ```
 
-Then open any Jira project, choose **Time Machine** in the project sidebar (under Apps), and press **Build history**.
+Open any Jira project, choose **Time Machine** in the project sidebar, and press **Build history**. To try it without real history, press **Load sample history**.
 
-No project with real history on your site? Press **Load sample history** instead. Jira's API can't backdate changelog entries, so the app can generate four sprints of a made-up team's history for that project. The page labels it "Sample data", and it is stored only in the app, never written to Jira.
+After code changes: `npm run build:ui && forge deploy`. Use `forge tunnel` for live backend logs.
 
-After code changes: `npm run build:ui && forge deploy`. Use `forge tunnel` for live backend logs while testing.
-
-## Tests
+## Develop
 
 ```bash
-npm test          # unit tests for the ingest helpers
+npm test             # 34 unit tests: ingest helpers, replay engine, metrics, what-if
 npm run typecheck
+npm run figures      # redraw the README banner and charts from the sample history
 ```
+
+```
+src/
+  engine/        replay engine, metrics, what-if, sample history (no Forge imports)
+  ingest/        background consumers and changelog normalising
+  db/            Forge SQL schema and helpers
+  resolvers.ts   functions the page calls
+static/app/      the project page (React, Vite)
+scripts/         figure renderer
+test/            unit tests
+docs/            build plan and figures
+```
+
+## Status
+
+| Phase | What | State |
+| --- | --- | --- |
+| 1 to 3 | Forge scaffold, issue and sprint discovery, changelog ingest | Done |
+| 4 to 5 | Replay engine, sample history, sprint metrics | Done |
+| 6 | Timeline page | Done |
+| 7 | What-if replays | Done |
+| 8 | Rovo agent | In progress |
+| 9 to 10 | Hardening, demo and submission | Planned |
+
+The full plan is in [docs/PLAN.md](docs/PLAN.md).
+
+## License
+
+[Apache 2.0](LICENSE)
