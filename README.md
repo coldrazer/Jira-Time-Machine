@@ -135,9 +135,9 @@ docs/            build plan and figures
 | 7 | What-if replays | Done |
 | 8 | Rovo agent with three actions | Done |
 | 9 | Hardening: packed timeline, edge-case tests, error states | Done |
-| 10 | Demo script and Devpost draft | In progress |
+| 10 | Demo script and Devpost draft | Done |
 
-The full plan is in [docs/PLAN.md](docs/PLAN.md).
+The full plan is in [docs/PLAN.md](docs/PLAN.md). The demo script is in [docs/DEMO.md](docs/DEMO.md) and the Devpost draft in [docs/DEVPOST.md](docs/DEVPOST.md).
 
 ## License
 
