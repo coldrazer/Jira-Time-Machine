@@ -1,0 +1,48 @@
+app:
+  # `forge register` replaces this id with your own app id.
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
+
+modules:
+  jira:projectPage:
+    - key: time-machine-page
+      resource: main
+      resolver:
+        function: resolver
+      title: Time Machine
+
+  function:
+    - key: resolver
+      handler: index.resolverHandler
+    - key: ingest-issues-fn
+      handler: index.ingestIssues
+      timeoutSeconds: 900
+    - key: ingest-changelogs-fn
+      handler: index.ingestChangelogs
+      timeoutSeconds: 900
+
+  consumer:
+    - key: ingest-issues-consumer
+      queue: ingest-issues
+      function: ingest-issues-fn
+    - key: ingest-changelogs-consumer
+      queue: ingest-changelogs
+      function: ingest-changelogs-fn
+
+  sql:
+    - key: main
+      engine: mysql
+
+resources:
+  - key: main
+    path: static/app/dist
+
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - read:board-scope:jira-software
+    - read:sprint:jira-software
+    - read:project:jira
+    - storage:app
